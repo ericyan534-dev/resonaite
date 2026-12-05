@@ -1,0 +1,16 @@
+{
+  "name": "Resonaite",
+  "pitch": "Music pulses a few times a second, and a brain signal sets the depth.",
+  "url": "https://resonaite.liqianyan.com",
+  "source": "https://github.com/ericyan534-dev/resonaite",
+  "stack": [
+    "Web Audio",
+    "TypeScript",
+    "Cloudflare Workers"
+  ],
+  "version": "1.0.0",
+  "status_url": "https://resonaite.liqianyan.com/tracks.json",
+  "accent": "#2D6A4F",
+  "before_you_open": "Plays music, best on headphones; it runs entirely in your browser.",
+  "provenance": "Rebuilt from the Resonaite prototype: its Web Audio engine and EEG control loop became a typed module with a continuous control law, served as a static page. The signal is a stored simulator recording, a live simulation, a dial, or an optional MindWave over Web Serial. The music is fifteen CC BY pieces from Wikimedia Commons, credited on the page."
+}
