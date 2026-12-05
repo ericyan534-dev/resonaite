@@ -4,57 +4,18 @@
  * and the signal button (opens the signal sheet). Every control is a real
  * button or slider with a name.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2 } from 'lucide-react';
+import { TideLine } from './TideLine';
 import { useEngine } from '../audio/EngineContext';
 import { useSignal } from '../signal/SignalContext';
 import { fmtDuration, trackMeta } from '../ui/primitives';
-import { usePrefersReducedMotion } from '../ui/hooks';
 import { SERIF } from '../ui/type';
 
 const SHORT_SOURCE = { recorded: 'Recorded', simulated: 'Simulated', manual: 'Manual', headset: 'Headset', 'headset-sim': 'Simulated headset' };
 const MODE_TITLES = { sequential: 'Play in order', loop: 'Repeat this track', shuffle: 'Shuffle' };
 
 /** The real output waveform from the engine, not a decoration. */
-function LevelTrace({ theme, playing }) {
-  const ref = useRef(null);
-  const engine = useEngine();
-  const reduced = usePrefersReducedMotion();
-  useEffect(() => {
-    const c = ref.current;
-    const g = c.getContext('2d');
-    const buf = new Float32Array(2048);
-    let raf = 0;
-    let last = 0;
-    const draw = (ts) => {
-      raf = requestAnimationFrame(draw);
-      if (ts - last < (reduced ? 500 : 50)) return;
-      last = ts;
-      const w = c.clientWidth;
-      const h = c.clientHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.clearRect(0, 0, w, h);
-      const live = engine.live.current;
-      if (live && playing) live.outAnalyser.getFloatTimeDomainData(buf); else buf.fill(0);
-      g.strokeStyle = theme.colors.accent;
-      g.globalAlpha = playing ? 0.9 : 0.35;
-      g.lineWidth = 1.5;
-      g.beginPath();
-      for (let x = 0; x <= w; x++) {
-        const v = buf[Math.floor((x / w) * (buf.length - 1))];
-        const y = h / 2 - v * h * 0.9;
-        if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
-      }
-      g.stroke();
-    };
-    raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
-  }, [engine.live, playing, reduced, theme.colors.accent]);
-  return <canvas ref={ref} className="r-level" aria-hidden="true" />;
-}
-
 export function PlayerBar({
   theme, audioRef, playing, currentTrack, onToggle, onPrev, onNext,
   playMode, onPlayMode, speed, onSpeed, onOpenMod, onOpenSignal, modOpen,
@@ -121,7 +82,7 @@ export function PlayerBar({
         </div>
 
         <div className="r-player-right">
-          <LevelTrace theme={theme} playing={playing} />
+          <TideLine theme={theme} playing={playing} className="r-level" />
           <label className="r-volume r-hide-sm">
             <Volume2 size={16} aria-hidden="true" color={theme.colors.textDim} />
             <span className="r-sr">Volume</span>
@@ -131,9 +92,7 @@ export function PlayerBar({
           <button type="button" className="r-pill" onClick={onOpenMod} aria-expanded={modOpen} aria-haspopup="dialog"
             aria-label={`Modulation: ${modLabel}. Open the modulation panel`}
             style={{ borderColor: engine.active ? theme.colors.accent : theme.colors.glassBorder, color: engine.active ? theme.colors.accent : theme.colors.textDim }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d="M2 12 Q6 6 10 12 Q14 18 18 12 Q20 10 22 12" />
-            </svg>
+            <TideLine theme={theme} playing={playing} className="r-tide-icon" />
             <span>{engine.active ? `${engine.preset.name} ${engine.preset.rateHz} Hz` : 'Off'}</span>
           </button>
           <button type="button" className="r-pill" onClick={onOpenSignal} aria-haspopup="dialog"

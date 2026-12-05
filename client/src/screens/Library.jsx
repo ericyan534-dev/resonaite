@@ -7,6 +7,7 @@ import { Plus, Search } from 'lucide-react';
 import { useData } from '../data/DataContext';
 import { Chip, Panel, PageTitle, PrimaryButton, SectionTitle, TrackList } from '../ui/primitives';
 import { SERIF } from '../ui/type';
+import { Grove } from '../components/Grove';
 
 const TABS = [
   { id: 'saved', label: 'Saved' },
@@ -46,6 +47,7 @@ export function Library({ theme, currentId, playing, onPlay, onAlbumOpen, onPlay
   return (
     <div className="r-main r-narrow">
       <PageTitle theme={theme} title="Your library" />
+      <Grove theme={theme} tracks={data.tracks} library={data.library} currentId={currentId} playing={playing} onPlay={onPlay} />
 
       <div className="r-chip-row" role="tablist" aria-label="Library sections">
         {TABS.map((t) => (

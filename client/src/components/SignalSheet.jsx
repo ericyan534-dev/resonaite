@@ -11,6 +11,7 @@ import { BandBars, LawPlot } from './ModulationDisplay';
 import { Dial } from './Dial';
 import { useEscape } from '../ui/hooks';
 import { contactWords } from './HeadsetFlow';
+import { Meadow } from './Meadow';
 import { PrimaryButton } from '../ui/primitives';
 
 const SOURCES = [
@@ -110,6 +111,8 @@ export function SignalSheet({ show, onClose, theme, onConnectHeadset }) {
             <span className="r-switch-knob" />
           </button>
         </label>
+
+        <Meadow theme={theme} />
 
         <div className="r-sheet-grid">
           <div>

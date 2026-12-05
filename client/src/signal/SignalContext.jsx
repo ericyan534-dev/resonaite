@@ -116,7 +116,7 @@ export function SignalProvider({ children }) {
       shares: m.shares,
       attention: f.attention,
       meditationRaw: f.meditation,
-      history: [...s.history.slice(-(HISTORY - 1)), { t: f.t, bands: f.bands }],
+      history: [...s.history.slice(-(HISTORY - 1)), { t: f.t, bands: f.bands, meditation: f.meditation, poor: f.poorSignal }],
       position: src instanceof RecordedSource ? src.position : s.position,
       length: src instanceof RecordedSource ? src.length : s.length,
       status: s.sourceId.startsWith('headset') ? '' : s.status,

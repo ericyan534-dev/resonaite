@@ -10,6 +10,7 @@ import { useSignal } from '../signal/SignalContext';
 import { useEscape } from '../ui/hooks';
 import { GhostButton, PrimaryButton } from '../ui/primitives';
 import { SERIF } from '../ui/type';
+import { Meadow } from './Meadow';
 
 const STEPS = ['Pair', 'Choose the port', 'Put it on', 'Connected'];
 
@@ -163,6 +164,7 @@ export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
               </div>
             )}
             {sourceIsHeadset && !hs && <p className="r-note">Opening the port…</p>}
+            {step === 3 && sourceIsHeadset && <Meadow theme={theme} height={96} />}
             <div className="r-flow-actions">
               {step === 3
                 ? <PrimaryButton theme={theme} onClick={close}>Done</PrimaryButton>

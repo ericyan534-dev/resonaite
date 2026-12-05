@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { VERTEX, FRAGMENT } from './shader';
 import { lightAt, landFrom } from './sky';
+import { readAudio } from './signals';
 import { useEngine, useControl } from '../audio/EngineContext';
 import { useSignal } from '../signal/SignalContext';
 import { PRESETS } from '../engine/presets';
@@ -196,16 +197,9 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
       let swellTarget = 0;
       let levelTarget = 0;
       if (audio && L.playing) {
-        audio.modAnalyser.getFloatTimeDomainData(buf);
-        let mn = Infinity;
-        let mx = -Infinity;
-        for (let i = 0; i < buf.length; i += 4) { const g = 1 + L.bed + buf[i]; if (g < mn) mn = g; if (g > mx) mx = g; }
-        const swingDb = 20 * Math.log10(Math.max(mx, 1e-4) / Math.max(mn, 1e-4));
-        swellTarget = Math.min(1.6, swingDb / 2.5);
-        audio.outAnalyser.getFloatTimeDomainData(lvl);
-        let sum = 0;
-        for (let i = 0; i < lvl.length; i += 2) sum += lvl[i] * lvl[i];
-        levelTarget = Math.min(1, Math.sqrt(sum / (lvl.length / 2)) * 5);
+        const a = readAudio(audio, L.bed, buf, lvl);
+        swellTarget = Math.min(1.6, a.swingDb / 2.5);
+        levelTarget = a.level;
       }
       const k = L.moving ? 1 - Math.exp(-dt / 0.35) : 1;
       s.swell += (swellTarget - s.swell) * k;
