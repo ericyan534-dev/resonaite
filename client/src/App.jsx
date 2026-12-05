@@ -108,6 +108,8 @@ function Shell() {
       await engine.ensureAudio();
       await a.play();
     } catch (e) {
+      // A play interrupted by a pause or by the next track is not a failure.
+      if (e.name === 'AbortError') return;
       setPlayError(e.name === 'NotAllowedError' ? 'The browser held the sound back until you press play. Press play once more.' : `“${track.title}” could not play. The connection may have dropped; try again.`);
     }
   }, [engine, current, sessionActive]);
