@@ -1,14 +1,14 @@
 {
-  "name": "focus_adhd_brown",
+  "name": "focus_brown",
   "mode": "focus",
-  "description": "ADHD-optimized focus: Beta AM (18 Hz) with EQ-shaped AM-modulated brown noise.",
+  "description": "Focus: Beta AM (18 Hz) with EQ-shaped, lightly modulated brown noise.",
   "target_brainwave_band": "beta",
   "references": [
-    "S\u00f6derlund, G., Sikstr\u00f6m, S., & Smart, A. (2007). Listen to the noise.",
+    "Söderlund, G., Sikström, S., & Smart, A. (2007). Listen to the noise.",
     "Helps, S.K., et al. (2014). Different noise types and ADHD symptoms.",
     "Stochastic resonance literature on optimal noise for neural processing."
   ],
-  "rationale": "ADHD brains may benefit from higher ambient noise levels (stochastic resonance theory). Brown noise provides strong low-frequency masking. EQ shaping with mid-scoop reduces masking of musical content. Very shallow AM on noise (0.05) creates a secondary entrainment pathway without audible whoosh. AM depths on music are slightly higher than standard focus, but still conservative per the natural-sound guidelines.",
+  "rationale": "Focus variant with brown noise for stronger low-frequency masking, a mid-scoop EQ to keep the music clear, and very shallow AM on the noise (0.05). AM depth on the music is slightly above the standard focus preset.",
   "multiband_config": {
     "crossover_freqs": [
       200.0,

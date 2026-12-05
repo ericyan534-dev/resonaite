@@ -1,14 +1,14 @@
 {
-  "name": "focus_adhd_pink",
+  "name": "focus_pink",
   "mode": "focus",
-  "description": "ADHD-optimized: Beta AM (18 Hz) bed + evidence-backed pink noise.",
+  "description": "Focus: Beta AM (18 Hz) bed with pink noise.",
   "target_brainwave_band": "beta",
   "references": [
-    "S\u00f6derlund, G., Sikstr\u00f6m, S., & Smart, A. (2007). Listen to the noise: noise is beneficial for cognitive performance in ADHD.",
+    "Söderlund, G., Sikström, S., & Smart, A. (2007). Listen to the noise: noise is beneficial for cognitive performance in ADHD.",
     "Helps, S.K., et al. (2014). Different noise types and ADHD symptoms.",
     "Stochastic resonance literature on optimal noise for neural processing."
   ],
-  "rationale": "CIM ADHD focus: slightly higher bed mix (-12 dB) and AM depth (0.08) to account for potentially lower entrainment sensitivity. Pink noise chosen as evidence-first default (strongest literature support for cognitive improvement in ADHD). ADHD EQ profile mid-scoops noise to reduce masking of music/speech. No noise AM \u2014 avoids creating a \"modulated noise layer\" that separates from the music.",
+  "rationale": "Focus variant with a slightly higher bed mix (-12 dB) and AM depth (0.08). Pink noise, with a mid-scoop EQ on the noise so it masks less of the music. The noise itself is left unmodulated so it stays part of the background rather than a separate pulsing layer.",
   "sample_rate": 44100,
   "input_normalization": "peak",
   "bed_config": {

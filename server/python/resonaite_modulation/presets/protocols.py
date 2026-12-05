@@ -128,7 +128,7 @@ def _warm_noise_eq() -> Dict:
     }
 
 
-def _adhd_noise_eq() -> Dict:
+def _mid_scoop_noise_eq() -> Dict:
     return {
         'bands': [
             {'filter_type': 'lowpass', 'freq': 7000.0, 'gain_db': 0.0,
@@ -237,19 +237,19 @@ def get_focus_beta_protocol() -> Protocol:
     )
 
 
-def get_focus_adhd_protocol() -> Protocol:
-    """Focus Mode (ADHD-optimized): Beta AM bed + pink noise with organic modulation."""
+def get_focus_pink_protocol() -> Protocol:
+    """Focus variant: Beta AM bed + pink noise with organic modulation."""
     return Protocol(
-        name='focus_adhd_pink',
+        name='focus_pink',
         mode='focus',
-        description='ADHD-optimized: Beta AM (18 Hz) bed with organic modulation + pink noise.',
+        description='Focus variant: Beta AM (18 Hz) bed with organic modulation + pink noise.',
         target_brainwave_band='beta',
         references=[
             'Söderlund, G., et al. (2007). Listen to the noise.',
             'Helps, S.K., et al. (2014). Different noise types and ADHD symptoms.',
         ],
         rationale=(
-            'CIM v0.5 ADHD focus: higher bed mix (-12 dB) and depth (0.08). '
+            'CIM v0.5 focus variant: higher bed mix (-12 dB) and depth (0.08). '
             'Organic modulation with jitter/breathing/morphing. Music-coupled '
             'noise with transient ducking embeds noise in the musical rhythm.'
         ),
@@ -282,7 +282,7 @@ def get_focus_adhd_protocol() -> Protocol:
             'level': 0.04,
             'level_db': -24.0,
             'am_params': None,
-            'eq': _adhd_noise_eq(),
+            'eq': _mid_scoop_noise_eq(),
             'seed': None,
             'fade_in_seconds': 3.0,
             'couple_to_music': True,
@@ -535,7 +535,7 @@ def get_sleep_theta_protocol() -> Protocol:
 
 PRESET_REGISTRY = {
     'focus_beta_18hz':    get_focus_beta_protocol,
-    'focus_adhd_pink':    get_focus_adhd_protocol,
+    'focus_pink':    get_focus_pink_protocol,
     'relax_alpha_10hz':   get_relax_alpha_protocol,
     'sleep_delta_2hz':    get_sleep_delta_protocol,
     'sleep_theta_6hz':    get_sleep_theta_protocol,
