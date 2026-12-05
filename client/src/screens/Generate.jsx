@@ -1,6 +1,6 @@
 /**
- * Create: a description becomes an instrumental piece. Gemini turns the
- * words into a title and style tags, Suno renders the music, and the server
+ * Create: a description becomes an instrumental piece. A language model
+ * turns the words into a title and style tags, a music model renders it, and the server
  * saves it to this account's library. Limits are set and enforced by the
  * server; this screen shows them before the button is pressed.
  */
@@ -114,7 +114,7 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
         <div className="r-switch-row" style={{ padding: 0 }}>
           <span>
             <span className="r-switch-label">Expand the description</span>
-            <span className="r-note">Gemini writes a fuller style brief from your words before the music is made.</span>
+            <span className="r-note">A language model writes a fuller style brief from your words before the music is made.</span>
           </span>
           <button type="button" role="switch" aria-checked={enhance} aria-label="Expand the description" className="r-switch" onClick={() => setEnhance(!enhance)}
             style={{ background: enhance ? theme.colors.accent : theme.colors.glassBorder }}>
@@ -179,7 +179,7 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
         </>
       )}
       <p className="r-note" style={{ marginTop: 24 }}>
-        Music by Suno (model {quota?.model || 'V6_MINI'}) through kie.ai; the description is shaped by Google Gemini. Your words go to both services, and Resonaite keeps only the title and style tags they produce.
+        Your description goes to the language-model and music services that make the piece; Resonaite keeps only the title and style tags they produce.
       </p>
     </div>
   );

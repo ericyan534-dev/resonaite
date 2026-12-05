@@ -44,7 +44,6 @@ function usage(userId, now = Date.now()) {
     remainingToday: Math.max(0, config.GEN_PER_ACCOUNT_DAY - mine),
     globalRemaining: Math.max(0, config.GEN_GLOBAL_DAY - all),
     inFlight: inFlight ? inFlight.id : null,
-    model: suno.model(),
     resetsAt: new Date(Date.parse(startOfUtcDay(now)) + 86_400_000).toISOString(),
   };
 }
@@ -124,7 +123,7 @@ async function poll(jobId, deps) {
       db.prepare(`INSERT INTO tracks (id, title, artist, source, file_path, duration_seconds, bpm, mood_category, created_by,
           metadata_json, cover_gradient_1, cover_gradient_2, created_at)
         VALUES (?, ?, ?, 'generated', ?, ?, ?, 'Created', ?, ?, ?, ?, ?)`).run(
-        trackId, clip.title || params.title, 'Generated with Suno', fileName, clip.duration, params.bpm || null, job.user_id,
+        trackId, clip.title || params.title, 'Made in Create', fileName, clip.duration, params.bpm || null, job.user_id,
         JSON.stringify({ style: params.style, providerTaskId: job.provider_task_id, model: params.model, license: null }),
         '#1B4332', '#52B788', new Date().toISOString());
       db.prepare('INSERT OR IGNORE INTO user_library (user_id, track_id) VALUES (?, ?)').run(job.user_id, trackId);

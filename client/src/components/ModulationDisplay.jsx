@@ -106,11 +106,17 @@ export function PulseScope({ height = 120, onReadout }) {
   const { applied } = useControl();
   const reduced = usePrefersReducedMotion();
   const specs = useRef({ before: null, after: null, at: 0, key: '' });
+  // Read through refs so the drawing loop and the canvas survive every control step.
+  const presetRef = useRef(engine.preset);
+  presetRef.current = engine.preset;
+  const appliedRef = useRef(applied);
+  appliedRef.current = applied;
   const ref = useScope((s) => {
     const live = engine.live.current;
-    const p = engine.preset;
-    const key = `${p.id}|${applied.depth}|${applied.bed}`;
-    if (specs.current.key !== key) { specs.current = { before: null, after: null, at: 0, key }; }
+    const p = presetRef.current;
+    const a = appliedRef.current;
+    const key = `${p.id}|${a.depth > 0 ? Math.round(a.depth * 50) : 0}|${a.bed > 0}`;
+    if (specs.current.key !== key) { specs.current = { ...specs.current, before: null, after: null, key }; }
     const now = performance.now();
     if (live && live.after.filled >= 512 && now - specs.current.at > (reduced ? 1000 : 250)) {
       specs.current.at = now;
@@ -125,7 +131,7 @@ export function PulseScope({ height = 120, onReadout }) {
       });
     }
     drawSpectrum(s, specs.current.before, specs.current.after, p.rateHz);
-  }, [engine.ready, engine.preset, applied.depth, applied.bed], reduced ? 250 : 66);
+  }, [engine.ready], reduced ? 250 : 66);
   return <canvas ref={ref} aria-hidden="true" style={{ width: '100%', height, display: 'block' }} />;
 }
 
@@ -134,8 +140,11 @@ export function LawPlot({ height = 120, hold = false }) {
   const { controller } = useControl();
   const c = useRef(controller);
   c.current = controller;
-  const ref = useScope((s) => drawLaw(s, engine.preset.control, c.current.held, c.current.depthMul, hold),
-    [engine.preset, hold], 200);
+  const presetRef = useRef(engine.preset);
+  presetRef.current = engine.preset;
+  const holdRef = useRef(hold);
+  holdRef.current = hold;
+  const ref = useScope((s) => drawLaw(s, presetRef.current.control, c.current.held, c.current.depthMul, holdRef.current), [], 200);
   return <canvas ref={ref} aria-hidden="true" style={{ width: '100%', height, display: 'block' }} />;
 }
 
@@ -149,7 +158,9 @@ export function BandBars({ shares, height = 120 }) {
   const engine = useEngine();
   const sh = useRef(shares);
   sh.current = shares;
-  const ref = useScope((s) => drawBands(s, sh.current, BANDS_FOR[engine.preset.control.metric]), [engine.preset], 250);
+  const presetRef = useRef(engine.preset);
+  presetRef.current = engine.preset;
+  const ref = useScope((s) => drawBands(s, sh.current, BANDS_FOR[presetRef.current.control.metric]), [], 250);
   return <canvas ref={ref} aria-hidden="true" style={{ width: '100%', height, display: 'block' }} />;
 }
 

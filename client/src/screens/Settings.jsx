@@ -173,7 +173,7 @@ function About({ theme, onBack }) {
         <li>Audio: Web Audio nodes for the bed, oscillator, Haas delay and noise; an AudioWorklet measures the pulse for the display.</li>
         <li>Headset: a NeuroSky MindWave read over Web Serial in Chrome and Edge, with the ThinkGear packets parsed in the page.</li>
         <li>Server: Node and Express with sql.js, on Fly.io, behind a Cloudflare Worker that also serves the music files.</li>
-        <li>Generation: Gemini turns a description into style tags, and Suno, through kie.ai, renders the instrumental.</li>
+        <li>Generation: a language model turns a description into style tags, and a music model renders the instrumental, which the server keeps.</li>
       </ul>
       <h2 className="r-h2" style={{ fontFamily: SERIF }}>Music</h2>
       <p>

@@ -108,6 +108,8 @@ function migrate(wrapper) {
     const cols = wrapper.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
     if (!cols.includes(column)) wrapper.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   }
+  // Generated tracks are credited to the app's Create page, not to a vendor.
+  wrapper.exec("UPDATE tracks SET artist = 'Made in Create' WHERE source = 'generated' AND artist <> 'Made in Create'");
 }
 
 /**

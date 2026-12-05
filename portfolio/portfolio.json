@@ -12,5 +12,5 @@
   "status_url": "https://resonaite.liqianyan.com/api/status",
   "accent": "#95D5B2",
   "before_you_open": "It plays music, so headphones help; one click opens a guest account and no headset is needed.",
-  "provenance": "The original hackathon app, restored and polished: sessions, a library with playlists, music generation through Suno, and the CIM engine rebuilt as a typed module with a continuous control law. The signal comes from a stored simulator recording, a live simulation, a dial, or a MindWave over Web Serial, and the app always names which. The shared music is fifteen CC BY pieces from Wikimedia Commons, credited in the app."
+  "provenance": "The original hackathon app, restored and polished: sessions, a library with playlists, making new instrumental pieces from a description, and the CIM engine rebuilt as a typed module with a continuous control law. The signal comes from a stored simulator recording, a live simulation, a dial, or a MindWave over Web Serial, and the app always names which. The shared music is fifteen CC BY pieces from Wikimedia Commons, credited in the app."
 }
