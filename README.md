@@ -14,137 +14,83 @@
   <a href="https://github.com/ericyan534-dev/resonaite/stargazers"><img src="https://img.shields.io/github/stars/ericyan534-dev/resonaite?style=flat-square&labelColor=17181A&color=6B3FA0" alt="Stars" height="20"></a>
 </p>
 
-**An experimental adaptive-audio platform that responds to EEG brain signals in real time.**
 
-Resonaite embeds low-frequency amplitude modulation into music using a custom Cortical
-Integration Modulation (CIM) engine, generates tracks via AI music models, and adapts
-modulation parameters in real time from an EEG headset in a closed loop.
+Resonaite pulses the middle frequencies of a piece of music 2 to 18 times a second, and a brain signal sets how deep the pulse goes. A Web Audio engine adds a band-passed copy of the music back on top of it and swings that copy's level with an oscillator; a control loop sets the swing from EEG band power read once a second.
 
+**Try it: [resonaite.liqianyan.com](https://resonaite.liqianyan.com)**. No account and no headset are needed. The page plays a recorded session, a live simulation or a dial you turn, and it reads a NeuroSky MindWave over Web Serial in Chrome and Edge.
 
----
+![The instrument page playing in Focus mode](portfolio/shot-1.png)
 
-## Architecture
+## What happens to the sound
 
 ```
-                          ┌──────────────────────┐
-                          │   React PWA Client   │
-                          │       :5173           │
-                          │  Web Audio CIM Engine │
-                          └─────────┬────────────┘
-                                    │ REST / SSE
-                 ┌──────────────────┼──────────────────┐
-                 │                  │                   │
-      ┌──────────▼────────┐  ┌─────▼──────────┐  ┌────▼──────────┐
-      │   EEG Bridge      │  │  Express Server │  │  External APIs│
-      │     :3002          │  │     :3001       │  │  Suno / Gemini│
-      │  NeuroSky Serial   │  │  SQLite / JWT   │  │  GCS          │
-      └───────────────────┘  └───────┬─────────┘  └───────────────┘
-                                     │ subprocess
-                            ┌────────▼─────────┐
-                            │  Python CIM      │
-                            │  Pipeline        │
-                            │  NumPy / SciPy   │
-                            └──────────────────┘
+music ─┬─ dry ─────────────────────────────────────────────────┐
+       └─ 2× high-pass, 2× low-pass ─ bed: W + D·sin(2πft) ─ L ┤
+                                             └─ R, Haas delay ┤─ out
+       pink or brown noise, L and R decorrelated, high shelf ─┘
 ```
 
-## Key Features
+The level of the middle band moves between `1 + W − D` and `1 + W + D` of the original. At the Focus preset (18 Hz, bed −14 dB, D = 0.06) that is a swing of about 0.9 dB, which is close to the threshold of hearing on purpose. The page therefore has a Bypass switch and a ×4 switch, and a display that shows the gain applied and the pulse measured in the sound.
 
-- **CIM Engine** — 7-stage signal processing pipeline that embeds brainwave-frequency amplitude modulation into music with organic jitter, depth breathing, and waveform morphing so it sounds natural, not clinical
-- **AI Music Generation** — Suno V5 + Google Gemini prompt enhancement for personalized track generation with BPM/key enforcement and negative tag control
-- **Closed-Loop EEG** — NeuroSky MindWave integration reading 8 brainwave bands at 1 Hz, computing derived metrics (Engagement Index, Alpha Dominance, Theta/Beta Ratio), and adapting CIM parameters in real-time
-- **73 Curated Tracks** — Organized into 9 mood-clustered albums (Relax / Focus / Sleep), all normalized to -14 LUFS via EBU R128
-- **PWA with Offline Playback** — Service Worker caches audio, API responses, and app shell for full offline capability
-- **4 Nature-Inspired Themes** — Forest Dawn, Ocean Twilight, Mountain Mist, Desert Dusk with glassmorphism UI
+A slow "organic" layer jitters the rate by up to 6 %, breathes the depth by up to 30 % and morphs the oscillator between a sine and a softened triangle. The noise follows the music's short-term level and dips on onsets.
 
-## Tech Stack
+## Measured
 
-| Layer | Technologies |
-|-------|-------------|
-| **Frontend** | React 18, Vite 5, Web Audio API, Canvas 2D, Service Worker, SSE |
-| **Backend** | Node.js, Express, sql.js (SQLite), JWT + bcrypt, multer, Google Cloud Storage |
-| **Signal Processing** | Python 3, NumPy, SciPy (Butterworth filters), SoundFile |
-| **AI / ML** | Suno V5 API (music generation), Google Gemini (prompt enhancement + parsing) |
-| **Hardware** | NeuroSky MindWave Mobile 2, ThinkGear binary protocol (57600 baud), WebSocket/SSE bridge |
+Each figure is the modulation index at the preset rate of the middle band's envelope after the engine divided by its envelope before it, from 30 s rendered in an `OfflineAudioContext` (`web/tools/measure.ts`). The dB value is the equivalent peak-to-trough level change.
 
-## Project Structure
+| Mode | Track | Bypassed | Engine on | ×4 |
+| --- | --- | --- | --- | --- |
+| Focus 18 Hz | Heliograph | 0 % | 4.6 % (0.79 dB) | 17.6 % (3.09 dB) |
+| Focus 18 Hz | Sleep | 0 % | 3.6 % (0.62 dB) | 13.6 % (2.38 dB) |
+| Relax 10 Hz | Solace | 0 % | 2.4 % (0.42 dB) | 8.8 % (1.53 dB) |
+| Relax 10 Hz | Dream Culture | 0 % | 2.7 % (0.47 dB) | 8.4 % (1.46 dB) |
+| Sleep 2 Hz | There Is A Place | 0 % | 4.4 % (0.76 dB) | 5.6 % (0.97 dB) |
+| Sleep 2 Hz | Calmant | 0 % | 4.0 % (0.69 dB) | 10.2 % (1.78 dB) |
 
-```
-resonaite/
-├── client/                     # React PWA
-│   ├── src/
-│   │   ├── App.jsx             # Main application (~4200 lines)
-│   │   ├── contexts/           # Theme, Auth, Player, EEG contexts
-│   │   ├── components/         # Glass, PlayerBar, WaveViz, ParticleCanvas, etc.
-│   │   ├── screens/            # Home, Session, Generate, Library, Settings
-│   │   └── services/api.js     # HTTP client
-│   └── public/
-│       ├── sw.js               # Service Worker (offline + audio caching)
-│       └── manifest.json       # PWA manifest
-├── server/
-│   ├── src/
-│   │   ├── routes/             # auth, tracks, albums, generate, process, etc.
-│   │   ├── config/database.js  # sql.js wrapper, schema, seed data
-│   │   ├── utils/
-│   │   │   ├── pythonBridge.js # Subprocess calls to Python pipeline
-│   │   │   ├── suno.js        # Suno V5 API integration
-│   │   │   └── gcs.js         # Google Cloud Storage
-│   │   └── eeg-bridge.js      # Standalone EEG WebSocket server (:3002)
-│   └── python/
-│       └── resonaite_modulation/
-│           ├── pipeline.py     # Main processing pipeline
-│           ├── core/           # am.py, bed.py, mixer.py, noise.py, gates.py
-│           └── presets/        # 6 protocol presets (focus, relax, sleep)
-├── package.json                # Monorepo root (workspaces: client, server)
-├── Dockerfile                  # Container deployment
-```
+At 2 Hz the music's own swells measure 33 to 41 %, ten times the pulse, so the Sleep rows are the least precise.
 
-## Getting Started
+## The control loop
+
+Each mode reads one metric from the eight NeuroSky band powers, averaged over 5 s, and follows a piecewise-linear curve from a deeper pulse to a lighter one. A dead band around the last value acted on stops small wobbles from moving the sound, and the depth multiplier changes by at most 0.15 per second (0.10 in Sleep).
+
+| Mode | Metric | Deepest | Preset | Lightest |
+| --- | --- | --- | --- | --- |
+| Focus 18 Hz | engagement, β ÷ (α + θ) | ≤ 0.40: depth ×1.8, bed +2 dB, noise −2 dB | 0.55 | ≥ 0.70: depth ×0.5, noise +2 dB |
+| Relax 10 Hz | alpha share, α ÷ all bands | ≤ 0.20: depth ×1.5, noise +3 dB | 0.275 | ≥ 0.35: depth ×0.4 |
+| Sleep 2 Hz | eSense meditation ÷ 100 | below 0.70 the preset holds | 0.70 | 1.00: depth 0, bed −6 dB, noise −10 dB |
+
+Frames with poor electrode contact (poor-signal level above 50) are ignored, and the sound holds its last setting.
+
+## Signal sources
+
+- **Recorded session** replays a band-power file at 1 Hz. The file in this repo, `web/public/sessions/simulated-01.json`, is twelve minutes of the simulator saved to disk, and the page labels it "Simulated session, recorded". A headset recording in the same format replaces it.
+- **Simulated** runs the simulator live. A hidden arousal value wanders as an Ornstein-Uhlenbeck process; engagement rises with it while alpha share and meditation fall, and every mode crosses its thresholds (tested).
+- **Manual** gives you the metric on a dial. The controller treats it like a measured value.
+- **Headset** reads a MindWave at 57,600 baud over Web Serial and parses ThinkGear packets in the page (`web/src/signal/thinkgear.ts`).
+
+## Run it
+
+The public page is static and lives in `web/`:
 
 ```bash
-# Install dependencies
-npm install
-
-# Set up environment
-cp server/.env.example server/.env
-# Fill in: SUNO_API_KEY, GEMINI_API_KEY, GCS credentials, JWT_SECRET
-
-# Install Python dependencies
-pip install -r server/python/requirements.txt
-
-# Start development (client + server concurrently)
-npm run dev
+cd web
+npm ci
+python3 scripts/build_tracks.py --cache /tmp/resonaite-originals   # needs ffmpeg and librosa; fetches the music
+npm run dev                                                          # http://localhost:4550
+npm test
 ```
 
-The client runs on `http://localhost:5173`, the API server on `:3001`, and the EEG bridge on `:3002`.
+`edge/` deploys it to Cloudflare as a Worker with static assets; the only code it runs answers byte-range requests for `/audio/*`.
 
-### EEG Bridge (optional)
+The older full app, with accounts, generation through Suno and Gemini, and the Node EEG bridge (`node server/eeg-bridge.js`, or `--demo` without a headset), is still in `client/` and `server/` for local use. Copy `.env.example` to `.env` first. The offline renderer is the Python package in `server/python/resonaite_modulation`.
 
-```bash
-# Auto-detect NeuroSky headset
-node server/src/eeg-bridge.js
+## Music
 
-# Or run in demo mode without hardware
-node server/src/eeg-bridge.js --demo
-```
+Fifteen pieces from Wikimedia Commons by Scott Buckley (CC BY 4.0), Kevin MacLeod (CC BY 3.0) and Chris Zabriskie (CC BY 4.0). Titles, source pages, licences and the date each licence was checked are in `web/public/tracks.json` and on the page. They were transcoded to AAC and brought to −16 LUFS with linear gain.
 
-## CIM Pipeline
+## Licence
 
-The Cortical Integration Modulation pipeline processes audio in 4 stages:
-
-1. **Bed Extraction** — Butterworth order-2 bandpass isolates a frequency range (e.g., 150-3000 Hz)
-2. **Organic Amplitude Modulation** — Modulates at the target brainwave frequency with ±5-8% jitter, ±20-30% depth breathing, and sine-triangle waveform morphing
-3. **Noise Layer** — Music-coupled colored noise with RMS tracking, transient ducking, and spectral drift
-4. **Stereo Mix** — Haas-effect widening, decorrelated noise, soft limiting, and naturalness quality gates (delta < 0.06)
-
-Presets: `focus_beta_18hz`, `focus_adhd_pink`, `focus_adhd_brown`, `relax_alpha_10hz`, `sleep_delta_2hz`, `sleep_theta_6hz`
-
-## License
-
-Copyright (c) 2026 Liqian Yan. All rights reserved. See [LICENSE](LICENSE).
-
-This repository is published for demonstration and review; it is not open-source software.
-Third-party components — including the vendor EEG SDK under `OSX Developer Tools 3.3/`,
-model APIs, and npm/PyPI dependencies — remain subject to their own licenses.
+Copyright (c) 2026 Liqian Yan. All rights reserved; see [LICENSE](LICENSE). The music keeps its own Creative Commons licences.
 
 <p align="center">
 <picture>

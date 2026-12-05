@@ -72,6 +72,25 @@ function indexAt(env: ArrayLike<number>, mode: ModeId): number {
   return modulationAt(spec, p.rateHz, Math.max(1, p.rateHz * p.organic.jitter + 0.5));
 }
 
+/** Largest sample difference between a bypassed render and the plain input. */
+async function bypassDifference(buf: AudioBuffer): Promise<number> {
+  const preset = PRESETS.focus;
+  const out = await render(buf, { preset, targets: targetsFor(preset, initialState()), bypass: true, exaggerate: false });
+  const ctx = new OfflineAudioContext(2, SR * SECONDS, SR);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(ctx.destination);
+  src.start(0, OFFSET);
+  const ref = await ctx.startRendering();
+  let max = 0;
+  for (let ch = 0; ch < 2; ch++) {
+    const a = out.getChannelData(ch);
+    const b = ref.getChannelData(ch);
+    for (let i = SR * SETTLE; i < a.length; i++) max = Math.max(max, Math.abs((a[i] as number) - (b[i] as number)));
+  }
+  return max;
+}
+
 async function main(): Promise<void> {
   const rows = [];
   for (const c of CASES) {
@@ -91,7 +110,9 @@ async function main(): Promise<void> {
     });
     document.getElementById('out')!.textContent = JSON.stringify(rows, null, 1);
   }
+  const bypassMaxDifference = await bypassDifference(await decode(CASES[0]!.file));
   const result = {
+    bypassMaxDifference,
     rendered: new Date().toISOString().slice(0, 10),
     seconds: SECONDS,
     method: `Each figure is the modulation index at the preset rate (summed over the jitter range) of the middle band's envelope after the engine divided by its envelope before it, so the music's own movement cancels. ${SECONDS} s were rendered from ${OFFSET} s into each track at the preset depth with the controller at rest, and the dB figure is the equivalent peak-to-trough level change.`,
