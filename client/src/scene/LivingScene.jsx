@@ -19,7 +19,7 @@ const HORIZON = { hero: 0.3, session: 0.42, water: 0.72, entry: 0.3 };
 const STILL_KEY = 'resonaite:still';
 
 /** The listener's hour, or ?hour= in the address (used to check each light). */
-function hourNow() {
+export function hourNow() {
   const q = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('hour')) : NaN;
   if (Number.isFinite(q) && q >= 0 && q < 24) return q;
   const d = new Date();

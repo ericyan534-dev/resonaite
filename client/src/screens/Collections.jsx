@@ -17,7 +17,7 @@ function Hero({ theme, c1, c2, eyebrow, title, meta, icon, mode }) {
   const bg = mode ? `linear-gradient(90deg, rgba(3,8,6,0.72), rgba(3,8,6,0.1) 70%), ${coverBackground(theme, mode, base, { width: 960, height: 300 })}` : base;
   return (
     <div className="r-coll-hero" style={{ background: bg, borderRadius: theme.cardRadius }}>
-      {icon}
+      {!mode && icon}
       <div>
         <p className="r-eyebrow" style={{ color: '#e8f5e9' }}>{eyebrow}</p>
         <h1 className="r-h1" style={{ fontFamily: SERIF, color: '#fff' }}>{title}</h1>

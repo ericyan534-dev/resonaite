@@ -8,7 +8,7 @@ import { MoodIcon } from '../theme/MoodIcon';
 import { PRESETS } from '../engine/presets';
 import { Panel, PrimaryButton, SectionTitle, TrackList } from '../ui/primitives';
 import { SERIF } from '../ui/type';
-import { LivingScene } from '../scene/LivingScene';
+import { LivingScene, hourNow } from '../scene/LivingScene';
 import { coverBackground } from '../scene/stills';
 
 export const SESSION_PRESETS = {
@@ -42,7 +42,7 @@ const MODE_TEXT = {
 
 export function Home({ theme, user, mood, currentId, playing, onPlay, onAlbumOpen, onSessionStart, onCategory }) {
   const data = useData();
-  const hour = new Date().getHours();
+  const hour = Math.floor(hourNow());
   const greet = hour < 5 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const name = user && !user.isGuest && user.displayName ? `, ${user.displayName}` : '';
   const pick = suggestedMode(mood, hour);
