@@ -1,4 +1,4 @@
-// Copied from the platform edge template (.claude/worktrees/overhaul/platform/edge-template/src/index.ts),
+// Copied from the shared platform edge template (edge-template/src/index.ts),
 // where it is tested; unchanged here so the shared guard stays the same across apps.
 import { DurableObject } from "cloudflare:workers";
 
