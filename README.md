@@ -1,5 +1,19 @@
 # Resonaite
 
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+  <img src=".github/assets/banner-light.svg" alt="Resonaite: An experimental adaptive-audio platform that responds to EEG brain signals in real time." width="1200" height="200">
+</picture>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-All_rights_reserved-6B3FA0?style=flat-square&labelColor=17181A" alt="License" height="20"></a>
+  <a href="https://github.com/ericyan534-dev/resonaite/commits/main"><img src="https://img.shields.io/github/last-commit/ericyan534-dev/resonaite?style=flat-square&labelColor=17181A&color=6B3FA0" alt="Last commit" height="20"></a>
+  <img src="https://img.shields.io/github/languages/top/ericyan534-dev/resonaite?style=flat-square&labelColor=17181A&color=6B3FA0" alt="Top language" height="20">
+  <a href="https://github.com/ericyan534-dev/resonaite/stargazers"><img src="https://img.shields.io/github/stars/ericyan534-dev/resonaite?style=flat-square&labelColor=17181A&color=6B3FA0" alt="Stars" height="20"></a>
+</p>
+
 **An experimental adaptive-audio platform that responds to EEG brain signals in real time.**
 
 Resonaite embeds low-frequency amplitude modulation into music using a custom Cortical
@@ -131,3 +145,10 @@ Copyright (c) 2026 Liqian Yan. All rights reserved. See [LICENSE](LICENSE).
 This repository is published for demonstration and review; it is not open-source software.
 Third-party components — including the vendor EEG SDK under `OSX Developer Tools 3.3/`,
 model APIs, and npm/PyPI dependencies — remain subject to their own licenses.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
+  <img src=".github/assets/divider-light.svg" alt="Decorative wave divider" width="1200" height="40">
+</picture>
+</p>
