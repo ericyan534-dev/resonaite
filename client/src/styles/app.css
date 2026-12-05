@@ -614,3 +614,31 @@ input[type='range'] { accent-color: var(--accent); height: 24px; cursor: pointer
 .r-sticky-actions { background: linear-gradient(180deg, rgba(4,9,7,0) 0%, rgba(4,9,7,0.82) 30%, rgba(4,9,7,0.9) 100%); margin: 0 -14px; padding: 18px 14px 12px; border-radius: 0 0 14px 14px; }
 .r-modeword { background: rgba(4,9,7,0.28); }
 .r-modeword[data-on='true'] { background: rgba(4,9,7,0.5); }
+
+/* One bottom unit: tabs and player in one bar with a single top edge; the place fades into it. */
+.r-bottom { background: rgba(4,9,7,0.97); padding-top: 0; gap: 0; border-top: 1px solid rgba(255,255,255,0.1); }
+.r-bottom::before { content: ''; position: absolute; left: 0; right: 0; top: -44px; height: 44px; pointer-events: none; background: linear-gradient(180deg, rgba(4,9,7,0), rgba(4,9,7,0.97)); }
+.r-dock { width: 100%; max-width: 1120px; border: 0 !important; border-radius: 0; background: transparent !important; justify-content: center; padding: 6px 24px 0; }
+.r-player { border-top: 0 !important; background: transparent !important; }
+
+/* Home: the veil only behind the words, so the shore shows. */
+.r-veil-home { background: linear-gradient(90deg, rgba(4,9,7,0.8) 0%, rgba(4,9,7,0.7) 30%, rgba(4,9,7,0.3) 46%, rgba(4,9,7,0) 58%); }
+.r-page-home { max-width: 540px; }
+@media (max-width: 760px) {
+  .r-veil-home { background: linear-gradient(0deg, rgba(4,9,7,0.9) 0%, rgba(4,9,7,0.78) 40%, rgba(4,9,7,0.4) 62%, rgba(4,9,7,0.3) 100%); }
+  .r-dock { padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+}
+/* The grove stands in the landscape: no box, no panel, just the trees on the ground line. */
+.r-grove canvas { background: none !important; border-radius: 0; height: 230px; }
+.r-grove { margin: 0 0 18px; }
+.r-start-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+@media (max-width: 760px) { .r-grove canvas { height: 190px; } }
+/* A local scrim behind Home's words, so the veil can stay narrow and the shore shows. */
+.r-page-home .r-arrival, .r-page-home .r-rings-home { position: relative; isolation: isolate; }
+.r-page-home .r-arrival::before, .r-page-home .r-rings-home::before {
+  content: ''; position: absolute; inset: -90px -160px -80px -120px; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 58% 56% at 38% 50%, rgba(4,9,7,0.8) 0%, rgba(4,9,7,0.62) 38%, rgba(4,9,7,0.28) 66%, rgba(4,9,7,0) 100%);
+}
+@media (max-width: 760px) {
+  .r-page-home .r-arrival::before { inset: -40px -24px -30px -24px; background: radial-gradient(ellipse 80% 62% at 40% 52%, rgba(4,9,7,0.82) 0%, rgba(4,9,7,0.7) 52%, rgba(4,9,7,0) 82%); }
+}

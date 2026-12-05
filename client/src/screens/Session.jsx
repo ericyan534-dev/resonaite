@@ -313,6 +313,11 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
           <ModePicker value={mode} onChange={setMode} />
           <p className="r-start-plan">{plan} · {playlist.length} {playlist.length === 1 ? 'piece' : 'pieces'}</p>
 
+          {error && <p className="r-error" role="alert">{error}</p>}
+          <div className="r-start-actions">
+            <PrimaryButton theme={theme} onClick={start} disabled={!playlist.length}><Play size={18} aria-hidden="true" /> Start the session</PrimaryButton>
+            {!editing && <button type="button" className="r-linkbtn" onClick={() => setPhase('config')}>Change the plan</button>}
+          </div>
           {editing && (
             <div className="r-start-edit">
               <fieldset className="r-fieldset"><legend>Length of each round</legend>
@@ -348,11 +353,6 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
             </div>
           )}
 
-          {error && <p className="r-error" role="alert">{error}</p>}
-          <div className="r-sticky-actions">
-            <PrimaryButton theme={theme} onClick={start} disabled={!playlist.length}><Play size={18} aria-hidden="true" /> Start the session</PrimaryButton>
-            {!editing && <button type="button" className="r-linkbtn" onClick={() => setPhase('config')}>Change the plan</button>}
-          </div>
           <div className="r-start-signal">
             <SourceLine theme={theme} compact />
             <button type="button" className="r-linkbtn" onClick={onConnectHeadset}>{signal.sourceId.startsWith('headset') ? 'Headset connection' : 'Connect a headset'}</button>

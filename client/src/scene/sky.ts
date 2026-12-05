@@ -15,8 +15,8 @@ const scale = (a: Rgb, k: number): Rgb => a.map((v) => v * k) as Rgb;
 
 // The colour script through a day: [hour, sky top, horizon, scattered light].
 const DAY: [number, Rgb, Rgb, Rgb][] = [
-  [0, hex('#070d1a'), hex('#1b2738'), hex('#26344a')],
-  [4.5, hex('#0b1326'), hex('#2a2a40'), hex('#3a3048')],
+  [0, hex('#0c1628'), hex('#2a3c56'), hex('#3a4c6a')],
+  [4.5, hex('#101a30'), hex('#36384e'), hex('#4a4058')],
   [5.6, hex('#1c2a4a'), hex('#7a5a68'), hex('#c07a60')],
   [6.6, hex('#3a5a86'), hex('#e8a878'), hex('#ffb070')],
   [8, hex('#5a8cc0'), hex('#d8e4e4'), hex('#ffe0b0')],
@@ -24,8 +24,8 @@ const DAY: [number, Rgb, Rgb, Rgb][] = [
   [16.5, hex('#5a82b0'), hex('#e8d8b8'), hex('#ffd8a0')],
   [18.2, hex('#4a5a88'), hex('#f0a070'), hex('#ff9a58')],
   [19.2, hex('#2a2e52'), hex('#c86a58'), hex('#e07050')],
-  [20.3, hex('#121a34'), hex('#4a3a50'), hex('#6a4a5a')],
-  [24, hex('#070d1a'), hex('#1b2738'), hex('#26344a')],
+  [20.3, hex('#16203c'), hex('#4c4058'), hex('#6a4a5a')],
+  [24, hex('#0c1628'), hex('#2a3c56'), hex('#3a4c6a')],
 ];
 
 // Each world's air and sky: the forest's green-blue, the coast's sea-washed teal, the
@@ -97,7 +97,8 @@ export function lightAt(hour: number, mode: ModeId, world: WorldId = 'forest'): 
   const daylight = sunUp ? Math.min(1, arc * 1.3) : 0;
   const warmth = sunUp ? Math.pow(1 - arc, 2.2) : 0;
   // Scattered light is strong by day, faint and cool by moonlight.
-  glow = scale(glow, (sunUp ? 0.45 + 0.35 * (1 - arc) : 0.18) * w.glow * m.dim);
+  // By moonlight the scattered light is weaker and cooler, but enough to light rims, water and mist.
+  glow = scale(glow, (sunUp ? 0.45 + 0.35 * (1 - arc) : 0.42) * w.glow * m.dim);
   return {
     top, horizon, glow,
     body: [Math.min(0.9, Math.max(0.08, 0.14 + 0.72 * p + WORLD_FRAME[world].sun)), 0.12 + 0.6 * arc],

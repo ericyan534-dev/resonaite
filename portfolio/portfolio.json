@@ -12,5 +12,27 @@
   "status_url": "https://resonaite.liqianyan.com/api/status",
   "accent": "#95D5B2",
   "before_you_open": "It plays music, so headphones help. One click on Start listening opens a guest account and starts the music; no headset is needed.",
-  "provenance": "The original hackathon app, rebuilt as a place you use: one painted landscape (a fir lake, a headland, a snow lake or dunes) under the listener's own sky fills every screen, and moving between pages moves the view along it. The music swings the water, the brain signal moves the trees, the music's level lights the air, and lost contact brings mist; finished sessions become rings in one cross-section, and the near shore fills with trees as listening time grows. Underneath: sessions, a library with albums and playlists, new pieces made from a few words, and the CIM engine with a continuous control law, steered by a sample recording, a simulation, a dial or a MindWave headset, always named. Fifteen CC BY pieces from Wikimedia Commons, credited in the app."
+  "provenance": "The original hackathon app, rebuilt as a place you use: one painted landscape (a fir lake, a headland, a snow lake or dunes) under the listener's own sky fills every screen, and moving between pages moves the view along it. The music swings the water, the brain signal moves the trees, the music's level lights the air, and lost contact brings mist; finished sessions become rings in one cross-section, and the near shore fills with trees as listening time grows. Underneath: sessions, a library with albums and playlists, new pieces made from a few words, and the CIM engine with a continuous control law, steered by a sample recording, a simulation, a dial or a MindWave headset, always named. Fifteen CC BY pieces from Wikimedia Commons, credited in the app.",
+  "shots": [
+    {
+      "file": "shot-1.png",
+      "label": "Home",
+      "alt": "The fir lake at dusk with a greeting, a button to start the suggested Relax session, and the rings of past sessions."
+    },
+    {
+      "file": "shot-2.png",
+      "label": "Session",
+      "alt": "A Focus session standing on the lake: the round's timer inside its growth ring, the piece playing and its controls."
+    },
+    {
+      "file": "shot-3.png",
+      "label": "Library",
+      "alt": "The library as a grove of trees grouped by mode, with the three album covers, each in a different landscape."
+    },
+    {
+      "file": "shot-4.png",
+      "label": "Settings",
+      "alt": "Settings set on the lake: the guest account, and the four places to listen in, Fir Lake, Headland, Snow Lake and Dunes."
+    }
+  ]
 }

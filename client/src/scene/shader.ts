@@ -173,7 +173,11 @@ vec3 above(float xIn, float y, float aspect, float hy, vec2 bp, bool reflected) 
 
   // Scattering: a tight halo, a broad glow, and a warm band along the horizon under the sun.
   float d = length(vec2(x, y) - bp);
+  // The sun is larger and warmer than the moon; the moon is small and cool with a tight halo.
+  float sunUp = step(0.001, uDaylight + uWarmth);
+  float R = mix(0.016, 0.023, sunUp);
   col += uGlow * (exp(-d * 14.0) * 0.45 + exp(-d * 3.2) * 0.22) * (0.6 + 0.4 * uLight);
+  col += uBodyColor * exp(-max(0.0, d - R) * mix(60.0, 34.0, sunUp)) * mix(0.35, 0.5, sunUp);
   col += uGlow * exp(-max(0.0, y - hy) * 9.0) * exp(-abs(x - bp.x) * 1.1) * uWarmth * 0.45;
 
   // Stars, only in the dark and fading into the horizon's glow; they mark the hour, not the music.
@@ -188,8 +192,11 @@ vec3 above(float xIn, float y, float aspect, float hy, vec2 bp, bool reflected) 
   }
 
   // The sun or the moon.
-  float disc = below(0.0235, 0.0025, d);
-  if (!reflected) col = mix(col, max(col, uBodyColor * 1.25 + 0.12), disc);
+  // A luminous body: a bright core that falls off toward the limb, never a flat disc.
+  float disc = below(R, 0.0022, d);
+  float limb = 1.0 - 0.3 * pow(clamp(d / R, 0.0, 1.0), 2.0);
+  vec3 core = min(vec3(1.0), uBodyColor * 1.35 + 0.2) * limb;
+  if (!reflected) col = mix(col, max(col, core), disc);
 
 #ifdef HQ
   // Thin cloud, a few streaks high up, lit on the side toward the sun; it drifts with the signal's wind.
@@ -207,7 +214,7 @@ vec3 above(float xIn, float y, float aspect, float hy, vec2 bp, bool reflected) 
 
   // Rows of land, far to near. Each row is lit by the day, rimmed toward the sun,
   // and veiled by the air in proportion to its distance.
-  float lightLevel = 0.4 + 0.6 * uDaylight;
+  float lightLevel = 0.46 + 0.54 * uDaylight;
   for (int i = 0; i < 4; i++) {
     float k = float(i);
     // Far rows move less than near ones as the view travels: parallax.
@@ -273,7 +280,7 @@ vec3 above(float xIn, float y, float aspect, float hy, vec2 bp, bool reflected) 
     lc *= lightLevel * (1.0 + (uWorld > 2.5 ? 0.5 : 0.3) * shade);
     // Darker toward the foot of each row, where less sky reaches.
     lc *= 0.82 + 0.18 * smoothstep(base, base + 0.05, y);
-    lc += uGlow * rim * (0.12 + 0.3 * uWarmth) * (1.0 - haze);
+    lc += uGlow * rim * (0.12 + 0.3 * uWarmth + 0.3 * (1.0 - uDaylight)) * (1.0 - haze);
     vec3 veiled = mix(lc, airColor(x, y, bp), haze);
     // Mist lies in the hollow at the foot of each row.
     float hollow = exp(-max(0.0, y - base) * 38.0) * (0.25 + 0.5 * fbm2(vec2(x * 3.0 + uWindPhase * 0.02, k)));
@@ -352,7 +359,9 @@ void main() {
       // Glitter on the path under the sun or moon, brighter with the music.
       float path = exp(-abs(x - bp.x) * (6.0 + 10.0 * depth));
       float spark = smoothstep(0.82, 1.0, noise2(vec2(x * 160.0, y * 520.0 / (0.3 + depth)) + vec2(0.0, uPhase * 0.6)));
-      col += uBodyColor * path * spark * (0.25 + 0.6 * uLight) * (0.35 + 0.65 * uDaylight) * (1.0 - depth * 0.6);
+      col += uBodyColor * path * spark * (0.25 + 0.6 * uLight) * (0.6 + 0.4 * uDaylight) * (1.0 - depth * 0.6);
+      // A soft path of light on the water beneath the sun or moon.
+      col += uBodyColor * path * 0.1 * (1.0 - depth * 0.7);
       // Light catches the crest of each ring or swell.
       col += mix(uGlow, uAccent, 0.4) * smoothstep(0.75, 1.0, wave / max(uSwell, 0.001)) * min(uSwell, 1.2) * 0.14 * (1.0 - depth * 0.5);
       if (uWorld > 0.5 && uWorld < 1.5) {

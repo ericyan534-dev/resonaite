@@ -135,7 +135,7 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
         <div className="r-switch-row">
           <span>
             <span className="r-switch-label">Expand my words first</span>
-            <span className="r-note">A language model turns a short description into a fuller style brief before the music is made.</span>
+            <span className="r-note">Turns a short description into a fuller brief before the music is made.</span>
           </span>
           <button type="button" role="switch" aria-checked={enhance} aria-label="Expand my words first" className="r-switch" onClick={() => setEnhance(!enhance)}
             style={{ background: enhance ? theme.colors.accent : theme.colors.glassBorder }}>
@@ -198,7 +198,7 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
         </details>
       )}
       <p className="r-note" style={{ marginTop: 28 }}>
-        Your words go to the language-model and music services that make the piece; Resonaite keeps only the title and style tags they return.
+        Your words go to the outside services that make the piece; Resonaite keeps only the title and style tags they return.
       </p>
     </div>
   );

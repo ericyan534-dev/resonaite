@@ -101,8 +101,18 @@ export function Grove({ theme, tracks, library, currentId, playing, onPlay }) {
       const stands = layoutGrove(L.tracks, w, h);
       layoutRef.current = stands;
       const ground = h - 26;
-      g.fillStyle = L.colors.bg1;
-      g.fillRect(0, ground, w, 2);
+      // A low bank of earth for the trees to stand on, fading at both ends into the landscape.
+      const bank = g.createLinearGradient(0, 0, w, 0);
+      bank.addColorStop(0, 'rgba(4,9,7,0)');
+      bank.addColorStop(0.08, 'rgba(4,9,7,0.75)');
+      bank.addColorStop(0.92, 'rgba(4,9,7,0.75)');
+      bank.addColorStop(1, 'rgba(4,9,7,0)');
+      g.fillStyle = bank;
+      g.beginPath();
+      g.moveTo(0, ground + 4);
+      g.quadraticCurveTo(w / 2, ground - 6, w, ground + 4);
+      g.lineTo(w, h); g.lineTo(0, h); g.closePath();
+      g.fill();
       g.font = '14px "IBM Plex Sans", system-ui, sans-serif';
       g.textAlign = 'center';
       for (const st of stands) {
