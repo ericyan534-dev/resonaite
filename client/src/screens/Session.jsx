@@ -334,7 +334,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
             <p style={{ color: theme.colors.textDim }}>Round {round} of {rounds}</p>
           </div>
           <div className="r-timer">
-            {engine.adaptive && signal.shares && <BandPowerRing bands={signal.shares} size={240} theme={theme} />}
+            {engine.adaptive && signal.shares && <BandPowerRing bands={signal.shares} size={240} />}
             <svg width="200" height="200" viewBox="0 0 200 200" aria-hidden="true" style={{ transform: 'rotate(-90deg)' }}>
               <circle cx="100" cy="100" r={r} fill="none" stroke={theme.colors.glassBorder} strokeWidth="3" />
               <circle cx="100" cy="100" r={r} fill="none" stroke={theme.colors.accent} strokeWidth="3" strokeLinecap="round"

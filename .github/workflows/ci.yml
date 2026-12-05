@@ -5,23 +5,38 @@ on:
   pull_request:
 
 jobs:
-  web:
+  client:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: web
+        working-directory: client
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: client/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm test
 
   edge:
     runs-on: ubuntu-latest
@@ -39,19 +54,14 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-  local-server:
+  python:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Syntax check of the Node server and EEG bridge
-        run: find server -name '*.js' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Python package renders a test signal through the wrapper
+      - name: The offline renderer processes a test signal through the wrapper
         run: |
           pip install -r server/python/requirements.txt
           python - <<'PY'

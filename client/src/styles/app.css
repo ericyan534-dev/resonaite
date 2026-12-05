@@ -230,7 +230,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 }
 .r-player-inner {
   max-width: 1120px; margin: 0 auto; padding: 10px 24px;
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); align-items: center; gap: 20px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 1.2fr) auto; align-items: center; gap: 20px;
 }
 .r-player-track { min-width: 0; }
 .r-player-title { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -244,7 +244,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .r-seek input, .r-volume input { width: 100%; }
 .r-player-right { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
 .r-level { width: 72px; height: 28px; flex: none; }
-.r-volume { display: flex; align-items: center; gap: 6px; width: 110px; }
+.r-volume { display: grid; grid-template-columns: 16px 1fr; align-items: center; gap: 6px; width: 120px; flex: none; }
 .r-pill {
   display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px;
   border-radius: 999px; border: 1px solid; background: rgba(255,255,255,0.03); font-size: 13px; font-weight: 600; white-space: nowrap;
@@ -375,3 +375,4 @@ select.r-input option { background: var(--bg2); color: var(--text); }
 main:focus { outline: none; }
 input[type='range'] { accent-color: var(--accent); height: 24px; cursor: pointer; }
 .r-volume input { flex: 1; min-width: 0; }
+@media (max-width: 1240px) { .r-level { display: none; } }

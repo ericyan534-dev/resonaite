@@ -10,10 +10,9 @@ const BAND_COLORS = {
 };
 
 // ─── Radial Band Power Ring ─────────────────────────────
-export function BandPowerRing({ bands, size = 220, theme }) {
+export function BandPowerRing({ bands, size = 220 }) {
   const canvasRef = useRef(null);
   const prevBandsRef = useRef(null);
-  const animRef = useRef(null);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;

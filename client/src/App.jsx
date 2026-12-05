@@ -44,7 +44,8 @@ function Shell() {
   const [sessionConfig, setSessionConfig] = useState(null);
   const [sessionActive, setSessionActive] = useState(false);
   const sessionControls = useRef(null);
-  const [gen, setGen] = useState('idle');
+  const [gen, setGenState] = useState('idle');
+  const pageRef = useRef('home');
   const [modOpen, setModOpen] = useState(false);
   const [signalOpen, setSignalOpen] = useState(false);
   const [notify, setNotify] = useState(() => localStorage.getItem('resonaite_notify') === '1');
@@ -139,12 +140,16 @@ function Shell() {
     };
   }, [playMode, stepTrack]);
 
+  // A piece that finishes while its page is open needs no notice.
+  const setGen = useCallback((state) => setGenState(state === 'done' && pageRef.current === 'generate' ? 'idle' : state), []);
+
   const go = useCallback((p) => {
     setModOpen(false);
     setPage(p);
-    if (p === 'generate' && gen === 'done') setGen('idle');
+    pageRef.current = p;
+    if (p === 'generate') setGenState((g) => (g === 'done' ? 'idle' : g));
     document.querySelector('.r-scroll')?.scrollTo({ top: 0 });
-  }, [gen]);
+  }, []);
 
   const openAlbum = (a) => { setAlbum(a); go('album'); };
   const openPlaylist = (p) => { setPlaylist(p); go('playlist'); };

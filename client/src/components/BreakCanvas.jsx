@@ -12,18 +12,6 @@
 import { usePrefersReducedMotion } from '../ui/hooks';
 import { useRef, useEffect, useCallback } from 'react';
 
-// ─── Organic noise (simple value noise for jitter) ───
-function smoothNoise(t) {
-  const i = Math.floor(t);
-  const f = t - i;
-  const smooth = f * f * (3 - 2 * f); // smoothstep
-  const a = Math.sin(i * 127.1 + 311.7) * 43758.5453 % 1;
-  const b = Math.sin((i + 1) * 127.1 + 311.7) * 43758.5453 % 1;
-  return a + (b - a) * smooth;
-}
-
-function lerp(a, b, t) { return a + (b - a) * t; }
-function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
 // ─── FOREST SCENE ────────────────────────────────────
 function forestScene(ctx, w, h, t, colors) {
@@ -115,7 +103,7 @@ function forestScene(ctx, w, h, t, colors) {
 
   // Fireflies
   if (!forestScene._flies) {
-    forestScene._flies = Array.from({ length: 12 }, (_, i) => ({
+    forestScene._flies = Array.from({ length: 12 }, () => ({
       x: Math.random(), y: 0.2 + Math.random() * 0.5,
       phase: Math.random() * Math.PI * 2, speed: 0.3 + Math.random() * 0.4,
       pulse: Math.random() * Math.PI * 2,

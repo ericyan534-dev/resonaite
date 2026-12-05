@@ -136,7 +136,7 @@ export function EngineProvider({ children }) {
     controllerRef.current = step(spec, controllerRef.current, x, sample.dt);
     setController(controllerRef.current);
     push();
-  }), [signal.subscribe, signal.manualRef, push]);
+  }), [signal, push]);
 
   // A new source starts from the preset.
   useEffect(() => {

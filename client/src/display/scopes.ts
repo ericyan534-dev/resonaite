@@ -105,9 +105,12 @@ function gridX(s: Scope, f: Frame, values: number[], toX: (v: number) => number,
 export function drawGain(s: Scope, mod: Float32Array, bed: number, live: boolean): void {
   s.clear();
   const f = inset(s);
-  const top = 4;
+  // The scale grows with ×4 so the trace is never clipped.
+  let peak = 0;
+  for (let i = 0; i < mod.length; i += 32) peak = Math.max(peak, 1 + bed + (live ? (mod[i] as number) : 0));
+  const top = Math.max(4, Math.ceil(20 * Math.log10(Math.max(peak, 1e-4))));
   const toY = (db: number): number => f.y1 - (db / top) * (f.y1 - f.y0);
-  gridY(s, f, [0, 1, 2, 3, 4], toY, (v) => `${v} dB`);
+  gridY(s, f, top > 4 ? [0, 2, 4, 6, 8].filter((v) => v <= top) : [0, 1, 2, 3, 4], toY, (v) => `${v} dB`);
   const g = s.g;
   const c = colours();
   g.strokeStyle = live ? c.trace : c.dim;
