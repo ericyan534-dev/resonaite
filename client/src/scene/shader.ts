@@ -300,7 +300,7 @@ void main() {
     float depth = (hy - y) / hy;
     if (uWorld > 2.5) {
       // Sand: wind ripples that drift with the pulse, lit on one side, darker near the viewer.
-      float rip = sin(y * 180.0 / (0.25 + depth) + x * 5.0 + 2.0 * noise(x * 4.0) + uPhase * 0.5);
+      float rip = sin(y * 180.0 / (0.25 + depth) + x * 5.0 + 3.0 * noise2(vec2(x * 3.0, y * 8.0)) + uPhase * 0.5) * (0.3 + 0.7 * noise2(vec2(x * 1.5, y * 4.0)));
       vec3 sand = mix(mix(uMid, uFar, 0.35), vec3(0.78, 0.55, 0.36), 0.45) * (0.32 + 0.55 * uDaylight) + uGlow * 0.18 * uWarmth;
       float drift = noise2(vec2(x * 2.0, y * 5.0));
       col = sand * (0.88 + 0.1 * rip * (0.5 + uSwell) + 0.12 * drift) * (1.0 - depth * 0.55);

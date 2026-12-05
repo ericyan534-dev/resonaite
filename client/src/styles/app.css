@@ -474,3 +474,26 @@ input[type='range'] { accent-color: var(--accent); height: 24px; cursor: pointer
 }
 .r-scene-hero .r-scene-still, .r-scene-entry .r-scene-still { top: 14px; bottom: auto; }
 .r-notice-calm { background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--text); }
+
+/* Review fixes: quieter secondary actions on scenes, a two-row player on phones,
+   the bars taking the colour of the sky. */
+.r-on-scene-link { color: #f3f7f4 !important; font-size: 16px; text-decoration-color: rgba(255,255,255,0.45); align-self: center; padding: 10px 4px; }
+.r-on-scene-link:hover { color: #ffffff !important; text-decoration-color: #ffffff; }
+.r-player { background: linear-gradient(180deg, color-mix(in srgb, var(--sky-top, #000) 10%, var(--bg1)), var(--bg1)) !important; border-top-color: color-mix(in srgb, var(--sky-horizon, #888) 30%, var(--glass-border)) !important; }
+.r-dock { background: color-mix(in srgb, var(--sky-top, #000) 8%, var(--bg1)) !important; border-color: color-mix(in srgb, var(--sky-horizon, #888) 26%, var(--glass-border)) !important; }
+.r-seek { font-size: 14px; }
+@media (max-width: 760px) {
+  .r-hero-actions { align-items: center; }
+  .r-hero-actions .r-linkbtn { flex: 1 1 100%; text-align: center; }
+  .r-player-inner { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "seek seek" "track transport" "right transport"; gap: 0 10px; padding: 0 14px 8px; }
+  .r-player-inner .r-seek { grid-area: seek; grid-template-columns: 1fr; height: 22px; }
+  .r-player-inner .r-seek span { display: none; }
+  .r-player-track { grid-area: track; padding-top: 2px; }
+  .r-player-meta { display: none; }
+  .r-player-inner .r-transport { grid-area: transport; align-self: center; }
+  .r-player-inner .r-player-right { grid-area: right; justify-content: flex-start; gap: 8px; padding-top: 4px; }
+  .r-player-right .r-pill { min-height: 40px; }
+}
+.r-steps-short { list-style: none; counter-reset: step; padding: 0 !important; display: grid; gap: 12px; margin: 0 0 12px !important; }
+.r-steps-short li { counter-increment: step; position: relative; padding: 14px 16px 14px 56px; border-radius: 14px; border: 1px solid var(--glass-border); background: color-mix(in srgb, var(--bg2) 82%, transparent); font-size: 16px; }
+.r-steps-short li::before { content: counter(step); position: absolute; left: 16px; top: 13px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 600 15px 'IBM Plex Sans', sans-serif; background: var(--accent); color: var(--bg1); }

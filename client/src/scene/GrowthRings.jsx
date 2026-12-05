@@ -54,7 +54,7 @@ export function GrowthRings({ theme, rings, current, progress, size = 260 }) {
       const col = lo.map((v, k) => Math.round(v + (hi[k] - v) * t));
       const isCurrent = current && i === all.length - 1;
       const end = isCurrent ? Math.max(0.02, ring.fraction) * Math.PI * 2 : Math.PI * 2;
-      g.strokeStyle = `rgba(${col.join(',')},${0.35 + 0.5 * t})`;
+      g.strokeStyle = `rgba(${col.join(',')},${0.7 + 0.3 * t})`;
       g.lineWidth = Math.max(1, w - 0.8);
       g.beginPath();
       // A slight wobble, fixed per ring, so the rings read as grown rather than drawn.

@@ -6,7 +6,7 @@
 import { ArrowRight, Play } from 'lucide-react';
 import { useData } from '../data/DataContext';
 import { PRESETS } from '../engine/presets';
-import { GhostButton, Panel, PrimaryButton, SectionTitle, TrackList, fmtDuration } from '../ui/primitives';
+import { Panel, PrimaryButton, SectionTitle, TrackList, fmtDuration } from '../ui/primitives';
 import { SERIF } from '../ui/type';
 import { LivingScene, hourNow } from '../scene/LivingScene';
 import { coverBackground } from '../scene/stills';
@@ -54,7 +54,7 @@ export function Home({ theme, user, resume, currentId, playing, onPlay, onResume
               </p>
               <div className="r-hero-actions">
                 <PrimaryButton theme={theme} onClick={onResume}><Play size={18} aria-hidden="true" /> Continue listening</PrimaryButton>
-                <GhostButton theme={theme} className="r-on-scene-btn" onClick={() => onSessionStart(cfg)}>Start a {p.name} session</GhostButton>
+                <button type="button" className="r-linkbtn r-on-scene-link" onClick={() => onSessionStart(cfg)}>or start a {p.name} session</button>
               </div>
             </>
           ) : (
@@ -63,7 +63,7 @@ export function Home({ theme, user, resume, currentId, playing, onPlay, onResume
               <div className="r-hero-actions">
                 <PrimaryButton theme={theme} onClick={() => onSessionStart(cfg)}><Play size={18} aria-hidden="true" /> Start a {p.name} session</PrimaryButton>
                 {album && albumTracks.length > 0 && (
-                  <GhostButton theme={theme} className="r-on-scene-btn" onClick={() => onPlay(albumTracks[0], albumTracks)}>Just play {album.title}</GhostButton>
+                  <button type="button" className="r-linkbtn r-on-scene-link" onClick={() => onPlay(albumTracks[0], albumTracks)}>or just play {album.title}</button>
                 )}
               </div>
             </>

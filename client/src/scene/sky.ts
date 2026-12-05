@@ -36,6 +36,9 @@ const WORLD_GRADE: Record<WorldId, { tint: Rgb; amount: number; glow: number }> 
   desert: { tint: hex('#e0a070'), amount: 0.2, glow: 1.15 },
 };
 
+/** The moon takes a little of each world's air. */
+const MOON: Record<WorldId, string> = { forest: '#e2ecf0', ocean: '#d8e8f4', mountain: '#eef2fa', desert: '#f2e4cc' };
+
 const MODE_TINT: Record<ModeId, { tint: Rgb; amount: number; dim: number }> = {
   focus: { tint: hex('#9fd3e6'), amount: 0.08, dim: 1.0 },
   relax: { tint: hex('#e8a978'), amount: 0.14, dim: 0.9 },
@@ -68,8 +71,11 @@ export function lightAt(hour: number, mode: ModeId, world: WorldId = 'forest'): 
   let glow = mix(g0, g1, u);
 
   const w = WORLD_GRADE[world];
-  top = mix(top, w.tint, w.amount * 0.5);
-  horizon = mix(horizon, w.tint, w.amount);
+  // Each world's air colours the night more than the day, so the four nights differ.
+  const sunUpEarly = h >= 6 && h <= 20;
+  const nightBoost = sunUpEarly ? 1 : 2.4;
+  top = mix(top, scale(w.tint, sunUpEarly ? 1 : 0.32), w.amount * 0.5 * nightBoost);
+  horizon = mix(horizon, scale(w.tint, sunUpEarly ? 1 : 0.42), w.amount * nightBoost);
   const m = MODE_TINT[mode];
   top = scale(mix(top, m.tint, m.amount), m.dim);
   horizon = scale(mix(horizon, m.tint, m.amount), m.dim);
@@ -85,7 +91,7 @@ export function lightAt(hour: number, mode: ModeId, world: WorldId = 'forest'): 
   return {
     top, horizon, glow,
     body: [0.14 + 0.72 * p, 0.12 + 0.62 * arc],
-    bodyColor: sunUp ? mix(hex('#ffc890'), hex('#fffaf0'), arc) : hex('#e4ebf5'),
+    bodyColor: sunUp ? mix(hex('#ffc890'), hex('#fffaf0'), arc) : hex(MOON[world]),
     daylight,
     warmth,
   };

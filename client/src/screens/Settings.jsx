@@ -15,6 +15,7 @@ import { MODE_IDS, PRESETS } from '../engine/presets';
 import { BackLink, GhostButton, Panel, PageTitle, PrimaryButton, SectionTitle } from '../ui/primitives';
 import { SERIF } from '../ui/type';
 import { coverBackground, THEME_HOUR } from '../scene/stills';
+import { hourNow } from '../scene/LivingScene';
 
 const fmtMinutes = (s) => (s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`);
 
@@ -190,6 +191,13 @@ function HowItWorks({ theme, onBack }) {
     <div className="r-main r-narrow r-prose">
       <BackLink theme={theme} onClick={onBack}>Settings</BackLink>
       <PageTitle theme={theme} title="How it works" />
+      <ol className="r-steps-short">
+        <li><strong>The music plays as it is.</strong> Alongside it, the engine copies the music’s middle band.</li>
+        <li><strong>That band is swung up and down</strong> 18, 10 or 2 times a second, depending on the mode.</li>
+        <li><strong>A signal sets how deep the swing goes.</strong> A headset, a recording, a simulation or a dial; the app always says which.</li>
+        <li><strong>The scenes show it.</strong> The water moves with the swing, the trees with the signal, the light with the music.</li>
+      </ol>
+      <p className="r-note">The rest of this page gives the numbers behind each step.</p>
       <h2 className="r-h2" style={{ fontFamily: SERIF }}>The engine</h2>
       <p>
         The music plays unchanged. Alongside it, two high-pass and two low-pass filters cut out its middle band (150 to 3,000 Hz
@@ -277,7 +285,11 @@ export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, n
 
   return (
     <div className="r-main r-narrow">
-      <PageTitle theme={theme} title="Settings">How Resonaite looks, what steers the engine, and your account.</PageTitle>
+      <header className="r-banner" style={{ background: `linear-gradient(90deg, rgba(3,8,6,0.84), rgba(3,8,6,0.5) 55%, rgba(3,8,6,0.15) 85%), ${coverBackground(theme, 'focus', theme.colors.bg3, { width: 960, height: 300 }, Math.round(hourNow() * 4) / 4)}` }}>
+        <p className="r-eyebrow r-on-scene">{theme.name}, now</p>
+        <h1 className="r-h1 r-on-scene-title" style={{ fontFamily: SERIF }}>Settings</h1>
+        <p className="r-on-scene">How Resonaite looks, what steers the engine, and your account.</p>
+      </header>
 
       <Panel theme={theme} className="r-account-card">
         <User size={22} aria-hidden="true" />
