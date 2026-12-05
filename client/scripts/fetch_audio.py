@@ -27,16 +27,19 @@ UA = {"User-Agent": "resonaite-audio-fetch/1.0"}
 
 
 def fetch(url: str) -> bytes:
-    """GET with a pause between requests and backoff on 429, as Wikimedia asks."""
-    for attempt in range(6):
-        time.sleep(1.0)
+    """GET with a pause before each request and patient backoff on 429, as Wikimedia asks.
+    Running the script again picks up where it stopped."""
+    for attempt in range(8):
+        time.sleep(4.0)
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
-            if e.code != 429 or attempt == 5:
+            if e.code != 429 or attempt == 7:
                 raise
-            time.sleep(15 * (attempt + 1))
+            wait = int(e.headers.get("Retry-After") or 0) or 60 * (attempt + 1)
+            print(f"      Wikimedia asked to slow down; waiting {wait} s")
+            time.sleep(wait)
     raise RuntimeError("unreachable")
 
 
