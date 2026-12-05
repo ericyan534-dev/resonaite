@@ -58,13 +58,16 @@ export function GrowthRings({ theme, rings, current, progress, size = 260 }) {
       g.lineWidth = Math.max(1, w - 0.8);
       g.beginPath();
       // A slight wobble, fixed per ring, so the rings read as grown rather than drawn.
-      for (let a = 0; a <= end + 0.001; a += 0.05) {
+      const steps = Math.max(8, Math.ceil(end / 0.05));
+      for (let j = 0; j <= steps; j++) {
+        const a = (end * j) / steps;
         const wob = 0.9 * Math.sin(a * 3 + i * 1.7) + 0.6 * Math.sin(a * 7 + i * 0.9);
         const rr = r + w / 2 + wob;
         const px = cx + rr * Math.cos(a - Math.PI / 2);
         const py = cy + rr * Math.sin(a - Math.PI / 2);
-        if (a === 0) g.moveTo(px, py); else g.lineTo(px, py);
+        if (j === 0) g.moveTo(px, py); else g.lineTo(px, py);
       }
+      if (!isCurrent) g.closePath();
       g.stroke();
       r += w;
     });

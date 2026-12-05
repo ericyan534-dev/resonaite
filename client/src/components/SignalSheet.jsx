@@ -95,7 +95,7 @@ export function SignalSheet({ show, onClose, theme, onConnectHeadset }) {
             {signal.sourceId.startsWith('headset') ? 'Headset connection' : 'Connect a headset'}
           </PrimaryButton>
           <span className="r-note" style={{ margin: 0 }}>
-            {signal.headsetAvailable ? 'NeuroSky MindWave, through Web Serial in this browser.' : 'This browser has no Web Serial; Chrome and Edge on a computer have it. A simulated headset works here.'}
+            {signal.headsetAvailable ? 'NeuroSky MindWave, through Web Serial in this browser.' : 'This browser has no Web Serial; Chrome and Edge on a computer have it. A simulated headset works anywhere.'}
           </span>
         </div>
 

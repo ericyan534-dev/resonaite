@@ -11,7 +11,7 @@ const ITEMS = [
 
 export function Dock({ theme, active, onChange, badges = {} }) {
   return (
-    <nav className="r-dock" aria-label="Main" style={{ background: `${theme.colors.bg1}e6`, borderColor: theme.colors.glassBorder }}>
+    <nav className="r-dock" aria-label="Main" style={{ background: theme.colors.bg1, borderColor: theme.colors.glassBorder }}>
       {ITEMS.map(({ id, icon: Icon, label }) => {
         const on = active === id || (id === 'library' && ['album', 'playlist'].includes(active)) || (id === 'home' && active === 'category');
         return (

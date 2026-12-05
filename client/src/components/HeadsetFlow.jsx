@@ -47,7 +47,6 @@ export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
   const [simulated, setSimulated] = useState(startSimulated);
   const [step, setStep] = useState(0);
   const [error, setError] = useState('');
-  const [goodSince, setGoodSince] = useState(null);
   const ref = useRef(null);
   const close = useCallback(() => onClose(), [onClose]);
   useEscape(show, close);
@@ -68,14 +67,10 @@ export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
   // Good contact held for three seconds moves the flow on.
   useEffect(() => {
     if (step !== 2) return undefined;
-    if (sourceIsHeadset && hs?.stage === 'streaming') {
-      if (!goodSince) setGoodSince(Date.now());
-      const id = setTimeout(() => setStep(3), 3000);
-      return () => clearTimeout(id);
-    }
-    setGoodSince(null);
-    return undefined;
-  }, [step, hs?.stage, sourceIsHeadset, goodSince]);
+    if (!sourceIsHeadset || hs?.stage !== 'streaming') return undefined;
+    const id = setTimeout(() => setStep(3), 3000);
+    return () => clearTimeout(id);
+  }, [step, hs?.stage, sourceIsHeadset]);
 
   if (!show) return null;
 
@@ -120,7 +115,7 @@ export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
 
         {unsupported && (
           <div className="r-flow-body">
-            <p>A headset is read over Web Serial, which Chrome and Edge offer on a computer. This browser does not, so the app cannot open the headset’s port here.</p>
+            <p>A headset is read over Web Serial, which Chrome and Edge offer on a computer, and recent Chrome on Android. This browser does not, so the app cannot open the headset’s port here.</p>
             <p>You can still drive the engine with the recorded session, the live simulation or the dial, or walk through the pairing with a simulated headset that sends the same packets a MindWave does.</p>
             <div className="r-flow-actions">
               <PrimaryButton theme={theme} onClick={useSimulated}>Try a simulated headset</PrimaryButton>

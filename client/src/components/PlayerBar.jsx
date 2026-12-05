@@ -84,7 +84,7 @@ export function PlayerBar({
 
   return (
     <div className="r-player" role="region" aria-label="Player"
-      style={{ background: `${theme.colors.bg1}e6`, borderColor: theme.colors.glassBorder }}>
+      style={{ background: theme.colors.bg1, borderColor: theme.colors.glassBorder }}>
       <div className="r-player-inner">
         <div className="r-player-track">
           <p className="r-player-title" style={{ fontFamily: SERIF }}>{currentTrack ? currentTrack.title : 'Nothing playing'}</p>

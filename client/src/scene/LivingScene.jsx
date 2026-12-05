@@ -268,7 +268,7 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
     <div className={`r-scene r-scene-${variant} ${className}`} style={fallback}>
       <div ref={canvasRef} className="r-scene-layer" aria-hidden="true" />
       <div className="r-scene-content">{children}</div>
-      {!reduced && (
+      {!reduced && !failed && (
         <button type="button" className="r-scene-still" onClick={toggleStill} aria-pressed={still}
           aria-label={still ? `Let the scene move${label ? `: ${label}` : ''}` : `Hold the scene still${label ? `: ${label}` : ''}`}>
           {still ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}

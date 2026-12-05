@@ -214,7 +214,6 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 /* ── Dock and player ───────────────────────────────── */
 .r-dock {
   display: flex; gap: 4px; padding: 6px; border: 1px solid; border-radius: 999px;
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
 }
 .r-dock-item {
   position: relative; display: inline-flex; align-items: center; gap: 8px;
@@ -225,7 +224,6 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .r-badge { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; }
 .r-player {
   width: 100%; border-top: 1px solid;
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   padding-bottom: env(safe-area-inset-bottom);
 }
 .r-player-inner {
@@ -254,8 +252,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 @media (max-width: 900px) {
   .r-player-inner { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 8px 14px; }
   .r-player-center { display: contents; }
-  .r-transport { grid-column: 2; grid-row: 1; }
-  .r-seek { grid-column: 1 / -1; grid-row: 2; }
+  .r-player-inner .r-transport { grid-column: 2; grid-row: 1; }
+  .r-player-inner .r-seek { grid-column: 1 / -1; grid-row: 2; }
   .r-player-right { grid-column: 1 / -1; grid-row: 3; justify-content: space-between; }
   .r-level { display: none; }
   .r-hide-sm { display: none !important; }
@@ -391,7 +389,7 @@ input[type='range'] { accent-color: var(--accent); height: 24px; cursor: pointer
 .r-scene-hero .r-scene-content { display: flex; align-items: flex-start; width: 100%; min-height: 440px; }
 .r-scene-hero::before {
   content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background: linear-gradient(90deg, rgba(3,8,6,0.8) 0%, rgba(3,8,6,0.6) 34%, rgba(3,8,6,0.12) 58%, rgba(3,8,6,0) 72%);
+  background: linear-gradient(90deg, rgba(3,8,6,0.86) 0%, rgba(3,8,6,0.78) 40%, rgba(3,8,6,0.4) 56%, rgba(3,8,6,0) 74%);
 }
 .r-scene-hero .r-hero-text { max-width: 560px; padding: 40px 40px 36px; display: grid; gap: 10px; justify-items: start; color: #f3f7f4; }
 .r-scene-hero .r-lede { color: rgba(243,247,244,0.86); margin: 0 0 6px; }
