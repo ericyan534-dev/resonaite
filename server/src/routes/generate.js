@@ -17,7 +17,8 @@ async function callGemini(systemPrompt, userMessage, temperature = 0.7, maxToken
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: systemPrompt + '\n\n' + userMessage }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: userMessage }] }],
         generationConfig: { temperature, maxOutputTokens: maxTokens },
       }),
     }
@@ -304,7 +305,18 @@ async function generateMusicAsync(jobId, userPrompt, params) {
     if (params.enhance) {
       console.log(`[Generate] Job ${jobId}: Enhancing prompt via Gemini...`);
       try {
-        processedInput = await callGemini(ENHANCE_SYSTEM_PROMPT, llmInput, 0.7, 1000);
+        const enhanceMessage = `USER'S RAW DESCRIPTION:\n${userPrompt}\n\n${
+          params.mode === 'advanced' ? `PARAMETERS:\n${llmInput.split('\n\nAdvanced parameters:\n')[1] || ''}\n\n` : ''
+        }Transform the above into a vivid, professional music production brief. Do NOT start with or repeat the user's original words. Write a completely NEW description.`;
+        processedInput = await callGemini(ENHANCE_SYSTEM_PROMPT, enhanceMessage, 0.7, 1000);
+        // Re-append advanced params so the PARSE step sees BPM/key requirements
+        if (params.mode === 'advanced') {
+          const advParts = [];
+          if (params.bpm) advParts.push(`Tempo: EXACTLY ${params.bpm} BPM`);
+          if (params.key) advParts.push(`Musical key: ${params.key}`);
+          if (params.cimDepth) advParts.push(`Modulation depth: ${params.cimDepth}`);
+          if (advParts.length > 0) processedInput += '\n\nAdvanced parameters:\n' + advParts.join('\n');
+        }
         console.log(`[Generate] Enhanced prompt: "${processedInput.substring(0, 120)}..."`);
       } catch (err) {
         console.warn(`[Generate] Enhancement failed, using original prompt:`, err.message);
@@ -342,8 +354,14 @@ async function generateMusicAsync(jobId, userPrompt, params) {
       else if (/rock|guitar|punk|metal/i.test(lower)) fallbackStyle = 'Rock, Guitar, Driven, Instrumental';
       else fallbackStyle = 'Instrumental, Atmospheric, Textured, Immersive, Soundscape';
 
-      const words = userPrompt.split(/\s+/).slice(0, 6).join(' ');
-      const fallbackTitle = words.length > 40 ? words.substring(0, 37) + '...' : words;
+      // Generate a poetic fallback title — never use the raw user prompt
+      const titleWords = ['Echoes', 'Whispers', 'Horizons', 'Currents', 'Reflections',
+                          'Drifting', 'Reverie', 'Meridian', 'Solace', 'Radiance',
+                          'Afterglow', 'Ember', 'Cascades', 'Lucid', 'Wandering'];
+      const titleAdj = ['Silent', 'Golden', 'Distant', 'Velvet', 'Midnight',
+                         'Crystal', 'Fading', 'Inner', 'Gentle', 'Luminous'];
+      const hash = userPrompt.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+      const fallbackTitle = `${titleAdj[hash % titleAdj.length]} ${titleWords[(hash * 7) % titleWords.length]}`;
       sunoParams = {
         prompt: processedInput.substring(0, 3000),
         style: fallbackStyle,
