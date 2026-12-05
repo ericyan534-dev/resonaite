@@ -506,9 +506,9 @@ input[type='range'] { accent-color: var(--accent); height: 24px; cursor: pointer
 .r-app { background: #050b08; }
 .r-scene-stage { position: fixed; inset: 0; z-index: 0; }
 .r-scene-stage .r-scene-content { display: none; }
-.r-veil { position: fixed; inset: 0; z-index: 1; pointer-events: none; transition: background 900ms ease; background: linear-gradient(90deg, rgba(4,9,7,0.86) 0%, rgba(4,9,7,0.76) 40%, rgba(4,9,7,0.34) 62%, rgba(4,9,7,0) 78%); }
+.r-veil { position: fixed; inset: 0; z-index: 1; pointer-events: none; transition: background 900ms ease; background: linear-gradient(90deg, rgba(4,9,7,0.88) 0%, rgba(4,9,7,0.84) 52%, rgba(4,9,7,0.5) 65%, rgba(4,9,7,0.1) 80%, rgba(4,9,7,0) 90%); }
 .r-veil-session { background: radial-gradient(ellipse 46% 52% at 50% 46%, rgba(4,9,7,0.5), rgba(4,9,7,0.12) 70%, rgba(4,9,7,0) 100%), linear-gradient(0deg, rgba(4,9,7,0.7) 0%, rgba(4,9,7,0) 40%); }
-.r-veil-entry { background: linear-gradient(90deg, rgba(4,9,7,0.8) 0%, rgba(4,9,7,0.62) 38%, rgba(4,9,7,0.12) 60%, rgba(4,9,7,0) 74%); }
+.r-veil-entry { background: linear-gradient(90deg, rgba(4,9,7,0.86) 0%, rgba(4,9,7,0.78) 40%, rgba(4,9,7,0.3) 60%, rgba(4,9,7,0) 76%); }
 .r-scroll { background: none; }
 .r-topbar { position: relative; z-index: 3; }
 .r-topbar .r-brand span, .r-byline { text-shadow: 0 1px 12px rgba(0,0,0,0.5); }
@@ -583,7 +583,7 @@ input[type='range'] { accent-color: var(--accent); height: 24px; cursor: pointer
 .r-dock { box-shadow: none; }
 
 @media (max-width: 760px) {
-  .r-veil, .r-veil-entry { background: linear-gradient(0deg, rgba(4,9,7,0.92) 0%, rgba(4,9,7,0.8) 46%, rgba(4,9,7,0.35) 72%, rgba(4,9,7,0.25) 100%); }
+  .r-veil, .r-veil-entry { background: linear-gradient(0deg, rgba(4,9,7,0.92) 0%, rgba(4,9,7,0.84) 46%, rgba(4,9,7,0.66) 72%, rgba(4,9,7,0.6) 100%); }
   .r-veil-session { background: radial-gradient(ellipse 80% 40% at 50% 42%, rgba(4,9,7,0.5), rgba(4,9,7,0) 80%), linear-gradient(0deg, rgba(4,9,7,0.88) 0%, rgba(4,9,7,0) 50%); }
   .r-page { margin: 0; max-width: none; padding: 0 2px; }
   .r-arrival { padding: 26vh 0 3vh; }

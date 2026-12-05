@@ -74,11 +74,11 @@ export function Home({ theme, user, resume, currentId, playing, onPlay, onResume
           <h2 id="rings-title" className="r-h2" style={{ fontFamily: SERIF }}>Your rings</h2>
           {sessions.length ? (
             <>
-              <p className="r-note">{data.stats.totalSessions} {data.stats.totalSessions === 1 ? 'session' : 'sessions'}, {Math.round(data.stats.totalSeconds / 60)} minutes. Each band is a session, each fine line a minute of it.</p>
+              <p className="r-note">{data.stats.totalSessions} {data.stats.totalSessions === 1 ? 'session' : 'sessions'}, {Math.round(data.stats.totalSeconds / 60)} minutes.</p>
               <button type="button" className="r-linkbtn" onClick={onOpenSessions}>See them one by one <ArrowRight size={14} aria-hidden="true" /></button>
             </>
           ) : (
-            <p className="r-note">Every session you finish lays a band around this heart, so the rings grow with your listening. The trees on the near shore fill in as they do.</p>
+            <p className="r-note">Finish a session and it becomes your first ring.</p>
           )}
         </div>
       </section>
