@@ -15,6 +15,7 @@ import { Dock } from './components/Dock';
 import { PlayerBar } from './components/PlayerBar';
 import { ModulationPanel } from './components/ModulationPanel';
 import { SignalSheet } from './components/SignalSheet';
+import { HeadsetFlow } from './components/HeadsetFlow';
 import { paletteFor, setPalette } from './components/ModulationDisplay';
 import { Entry } from './screens/Entry';
 import { Mood } from './screens/Mood';
@@ -48,6 +49,8 @@ function Shell() {
   const pageRef = useRef('home');
   const [modOpen, setModOpen] = useState(false);
   const [signalOpen, setSignalOpen] = useState(false);
+  const [headsetOpen, setHeadsetOpen] = useState(false);
+  const openHeadset = useCallback(() => { setSignalOpen(false); setModOpen(false); setHeadsetOpen(true); }, []);
   const [notify, setNotify] = useState(() => localStorage.getItem('resonaite_notify') === '1');
 
   const audioRef = useRef(null);
@@ -259,7 +262,7 @@ function Shell() {
               {page === 'category' && <ModePage theme={theme} mode={category} onBack={() => go('home')} {...listProps}
                 onAlbumOpen={openAlbum} onSessionStart={startSession} sessionConfig={SESSION_PRESETS[category]} />}
               <div hidden={page !== 'session'}>
-                <Session theme={theme} initialConfig={sessionConfig} notify={notify} onActiveChange={setSessionActive}
+                <Session theme={theme} initialConfig={sessionConfig} notify={notify} onActiveChange={setSessionActive} onConnectHeadset={openHeadset}
                   onPausedMain={() => audioRef.current.pause()} registerSessionControls={(c) => { sessionControls.current = c; }} />
               </div>
               {(page === 'generate' || gen === 'generating') && (
@@ -271,7 +274,7 @@ function Shell() {
               {page === 'album' && album && <AlbumPage theme={theme} album={album} onBack={() => go('library')} {...listProps} />}
               {page === 'playlist' && playlist && <PlaylistPage theme={theme} playlist={playlist} onBack={() => go('library')} {...listProps} />}
               {page === 'settings' && <Settings theme={theme} themeKey={themeKey} onThemeChange={changeTheme} user={user}
-                onUserUpdate={setUser} notify={notify} onNotify={toggleNotify} />}
+                onUserUpdate={setUser} notify={notify} onNotify={toggleNotify} onConnectHeadset={openHeadset} />}
             </main>
           </div>
 
@@ -293,7 +296,8 @@ function Shell() {
 
           <ModulationPanel theme={theme} show={modOpen} onClose={() => setModOpen(false)} playing={playing}
             onOpenSignal={() => { setModOpen(false); setSignalOpen(true); }} />
-          <SignalSheet theme={theme} show={signalOpen} onClose={() => setSignalOpen(false)} />
+          <SignalSheet theme={theme} show={signalOpen} onClose={() => setSignalOpen(false)} onConnectHeadset={openHeadset} />
+          <HeadsetFlow theme={theme} show={headsetOpen} onClose={() => setHeadsetOpen(false)} />
         </>
       )}
     </div>

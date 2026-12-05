@@ -8,6 +8,8 @@ import { MoodIcon } from '../theme/MoodIcon';
 import { PRESETS } from '../engine/presets';
 import { Panel, PrimaryButton, SectionTitle, TrackList } from '../ui/primitives';
 import { SERIF } from '../ui/type';
+import { LivingScene } from '../scene/LivingScene';
+import { coverBackground } from '../scene/stills';
 
 export const SESSION_PRESETS = {
   focus: { sessionLen: 25, breakLen: 5, rounds: 4, mode: 'focus' },
@@ -51,21 +53,20 @@ export function Home({ theme, user, mood, currentId, playing, onPlay, onAlbumOpe
 
   return (
     <div className="r-main">
-      <header className="r-page-title">
-        <h1 className="r-h1" style={{ fontFamily: SERIF }}>{greet}{name}.</h1>
-        <p className="r-lede" style={{ color: theme.colors.textDim }}>{mood ? MOOD_LINE[mood] : 'Pick a session, an album or a single track.'}</p>
-      </header>
-
-      <Panel theme={theme} className="r-hero" style={{ background: `linear-gradient(135deg, ${theme.colors.bg3}, ${theme.colors.bg4})` }}>
+      <LivingScene theme={theme} variant="hero" playing={playing} label="home scene">
         <div className="r-hero-text">
-          <p className="r-eyebrow" style={{ color: theme.colors.accent }}>Suggested session</p>
-          <h2 className="r-hero-title" style={{ fontFamily: SERIF }}>{p.name}, {cfg.sessionLen} minutes{cfg.rounds > 1 ? ` × ${cfg.rounds}` : ''}</h2>
-          <p style={{ color: theme.colors.text }}>{MODE_TEXT[pick]}</p>
+          <h1 className="r-h1" style={{ fontFamily: SERIF }}>{greet}{name}.</h1>
+          <p className="r-lede">{mood ? MOOD_LINE[mood] : 'Pick a session, an album or a single track.'}</p>
+          <div className="r-hero-suggest">
+            <p className="r-eyebrow" style={{ margin: 0 }}>Suggested session</p>
+            <p className="r-hero-title" style={{ fontFamily: SERIF }}>{p.name}, {cfg.sessionLen} minutes{cfg.rounds > 1 ? ` × ${cfg.rounds}` : ''}</p>
+            <p>{MODE_TEXT[pick]}</p>
+          </div>
+          <PrimaryButton theme={theme} onClick={() => onSessionStart(cfg)}>
+            <Play size={18} aria-hidden="true" /> Set up this session
+          </PrimaryButton>
         </div>
-        <PrimaryButton theme={theme} onClick={() => onSessionStart(cfg)}>
-          <Play size={18} aria-hidden="true" /> Set up this session
-        </PrimaryButton>
-      </Panel>
+      </LivingScene>
 
       <SectionTitle theme={theme}>Sessions</SectionTitle>
       <div className="r-modes">
@@ -88,9 +89,8 @@ export function Home({ theme, user, mood, currentId, playing, onPlay, onAlbumOpe
           return (
             <button key={a.id} type="button" className="r-tile" onClick={() => onAlbumOpen(a)}
               style={{ borderColor: theme.colors.glassBorder, borderRadius: theme.cardRadius }}>
-              <span className="r-tile-art" style={{ background: `linear-gradient(135deg, ${a.coverGradient1}, ${a.coverGradient2})` }}>
-                <span className="r-eyebrow" style={{ color: '#e8f5e9', margin: 0 }}>{a.moodCategory}</span>
-                <MoodIcon themeId={theme.id} mood={MODE_ICON[a.moodCategory.toLowerCase()]} color="rgba(232,245,233,0.85)" size={34} />
+              <span className="r-tile-art" style={{ background: coverBackground(theme, a.moodCategory, `linear-gradient(135deg, ${a.coverGradient1}, ${a.coverGradient2})`) }}>
+                <span className="r-eyebrow r-tile-tag">{a.moodCategory}</span>
               </span>
               <span className="r-tile-body" style={{ background: theme.colors.glass }}>
                 <span style={{ fontFamily: SERIF, fontSize: 19 }}>{a.title}</span>

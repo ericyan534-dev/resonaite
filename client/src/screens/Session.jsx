@@ -14,7 +14,9 @@ import { MOODS } from '../theme/themes';
 import { MOOD_LABEL } from './Mood';
 import { NatureScene } from '../components/Nature';
 import BreakCanvas from '../components/BreakCanvas';
-import { BandPowerRing } from '../components/BrainwaveViz';
+import { LivingScene } from '../scene/LivingScene';
+import { GrowthRings } from '../scene/GrowthRings';
+import { ringOf } from '../scene/rings';
 import { LiveScopes, EffectKeys } from '../components/ModulationPanel';
 import { SourceLine } from '../components/SignalSheet';
 import { BackLink, Chip, GhostButton, Panel, PrimaryButton } from '../ui/primitives';
@@ -36,7 +38,7 @@ function notifyIfHidden(enabled, title, body) {
   try { new Notification(title, { body, icon: '/favicon.svg' }); } catch { /* not supported */ }
 }
 
-export function Session({ theme, initialConfig, notify, onActiveChange, onPausedMain, registerSessionControls }) {
+export function Session({ theme, initialConfig, notify, onActiveChange, onPausedMain, registerSessionControls, onConnectHeadset }) {
   const data = useData();
   const engine = useEngine();
   const signal = useSignal();
@@ -56,6 +58,12 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   const [track, setTrack] = useState(null);
   const [error, setError] = useState('');
   const [summary, setSummary] = useState(null);
+  // Growth rings: per-second samples of depth and signal, one ring per minute.
+  const [rings, setRings] = useState([]);
+  const [currentRing, setCurrentRing] = useState(null);
+  const minuteSamples = useRef([]);
+  const controlRef = useRef(null);
+  controlRef.current = { depth: engine.active && !engine.bypass ? controller.depthMul * (engine.exaggerate ? 4 : 1) : 0, x: signal.sourceId === 'manual' ? signal.manual[mode] : signal.metrics?.[PRESETS[mode].control.metric] };
 
   const audio = useRef(null);
   const breakAudio = useRef(null);
@@ -134,6 +142,25 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     return () => window.clearInterval(id);
   }, [running]);
 
+  useEffect(() => {
+    if (!running || phase !== 'session') return undefined;
+    const id = window.setInterval(() => {
+      const c = controlRef.current;
+      const [lo, hi] = PRESETS[mode].control.range;
+      const sig = typeof c.x === 'number' ? Math.min(1, Math.max(0, (c.x - lo) / (hi - lo))) : 0.5;
+      minuteSamples.current.push({ depth: c.depth, signal: sig });
+      if (minuteSamples.current.length >= 60) {
+        const done = ringOf(minuteSamples.current);
+        minuteSamples.current = [];
+        setRings((r) => [...r, done]);
+        setCurrentRing(null);
+      } else {
+        setCurrentRing(ringOf(minuteSamples.current));
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [running, phase, mode]);
+
   const close = useCallback(async (after) => {
     if (!sessionId.current) return;
     try {
@@ -210,6 +237,9 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     engine.setActive(true);
     focusSeconds.current = 0;
     roundsDone.current = 0;
+    minuteSamples.current = [];
+    setRings([]);
+    setCurrentRing(null);
     setRound(1);
     setPhase('session');
     setLeft(sessionLen * 60);
@@ -297,6 +327,10 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
             </ul>
           </fieldset>
         </Panel>
+        <div className="r-headset-row" style={{ marginTop: 14 }}>
+          <span className="r-note" style={{ margin: 0 }}>Signal: <strong style={{ color: theme.colors.text }}>{signal.label}</strong></span>
+          <GhostButton theme={theme} onClick={onConnectHeadset}>{signal.sourceId.startsWith('headset') ? 'Headset connection' : 'Connect a headset'}</GhostButton>
+        </div>
         <p className="r-note" style={{ margin: '14px 0' }}>
           {rounds} {rounds === 1 ? 'round' : 'rounds'} of {sessionLen} minutes{rounds > 1 ? ` with ${breakLen}-minute breaks` : ''}: {rounds * sessionLen + (rounds - 1) * breakLen} minutes in all.
         </p>
@@ -325,7 +359,6 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   if (phase === 'session') {
     const total = sessionLen * 60;
     const progress = 1 - left / total;
-    const r = 86;
     return (
       <div className="r-main r-narrow">
         <Panel theme={theme} className="r-session">
@@ -333,18 +366,18 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
             <p className="r-eyebrow" style={{ color: theme.colors.accent, margin: 0 }}>{PRESETS[mode].name} session · {PRESETS[mode].rateHz} Hz</p>
             <p style={{ color: theme.colors.textDim }}>Round {round} of {rounds}</p>
           </div>
-          <div className="r-timer">
-            {engine.adaptive && signal.shares && <BandPowerRing bands={signal.shares} size={240} />}
-            <svg width="200" height="200" viewBox="0 0 200 200" aria-hidden="true" style={{ transform: 'rotate(-90deg)' }}>
-              <circle cx="100" cy="100" r={r} fill="none" stroke={theme.colors.glassBorder} strokeWidth="3" />
-              <circle cx="100" cy="100" r={r} fill="none" stroke={theme.colors.accent} strokeWidth="3" strokeLinecap="round"
-                strokeDasharray={2 * Math.PI * r} strokeDashoffset={2 * Math.PI * r * (1 - progress)} />
-            </svg>
-            <div className="r-timer-text" role="timer" aria-live="off">
-              <span style={{ fontFamily: SERIF }}>{clock(left)}</span>
-              <span style={{ color: theme.colors.textDim }}>{running ? 'left in this round' : 'paused'}</span>
+          <LivingScene theme={theme} variant="session" playing={running} mode={mode} label="session scene">
+            <div className="r-timer">
+              <GrowthRings theme={theme} rings={rings} current={currentRing} progress={progress} />
+              <div className="r-timer-text" role="timer" aria-live="off">
+                <span style={{ fontFamily: SERIF }}>{clock(left)}</span>
+                <span>{running ? 'left in this round' : 'paused'}</span>
+              </div>
             </div>
-          </div>
+          </LivingScene>
+          <p className="r-note r-center">
+            {rings.length + (currentRing ? 1 : 0)} {rings.length + (currentRing ? 1 : 0) === 1 ? 'ring' : 'rings'} so far: one per minute played, wider where the pulse went deeper.
+          </p>
           <div className="r-transport">
             <button type="button" className="r-icon-btn" onClick={() => step(-1)} aria-label="Previous track"><SkipBack size={20} /></button>
             <button type="button" className="r-play" onClick={toggle} aria-label={running ? 'Pause the session' : 'Resume the session'}
@@ -397,10 +430,13 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   // Complete.
   return (
     <div className="r-main r-narrow r-center">
-      <NatureScene theme={theme} type="greeting" />
+      <div className="r-rings-record">
+        <GrowthRings theme={theme} rings={currentRing && currentRing.fraction > 0.15 ? [...rings, currentRing] : rings} current={null} progress={1} size={220} />
+      </div>
       <h1 className="r-h1" style={{ fontFamily: SERIF }}>{summary?.early ? 'Session ended' : 'Session complete'}</h1>
       <p className="r-lede" style={{ color: theme.colors.textDim, margin: '8px auto 20px' }}>
         {summary ? `${spoken(summary.seconds)} of ${PRESETS[mode].name.toLowerCase()} music, ${summary.rounds} of ${rounds} ${rounds === 1 ? 'round' : 'rounds'} finished.` : ''}
+        <br /><span className="r-note">The rings are this session: one for each minute, wider where the pulse went deeper, lighter where the signal sat higher.</span>
       </p>
       <p style={{ marginBottom: 10 }}>How do you feel now?</p>
       <div className="r-chip-row" style={{ justifyContent: 'center' }} role="group" aria-label="Mood after">

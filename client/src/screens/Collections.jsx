@@ -7,13 +7,16 @@ import { MoodIcon } from '../theme/MoodIcon';
 import { PRESETS } from '../engine/presets';
 import { BackLink, GhostButton, Panel, PrimaryButton, TrackList } from '../ui/primitives';
 import { SERIF } from '../ui/type';
+import { coverBackground } from '../scene/stills';
 
 const MODE_ICON = { Focus: 'focused', Relax: 'calm', Sleep: 'tired' };
 const minutes = (tracks) => Math.round(tracks.reduce((s, t) => s + (t.durationSeconds || 0), 0) / 60);
 
-function Hero({ theme, c1, c2, eyebrow, title, meta, icon }) {
+function Hero({ theme, c1, c2, eyebrow, title, meta, icon, mode }) {
+  const base = `linear-gradient(135deg, ${c1}, ${c2})`;
+  const bg = mode ? `linear-gradient(90deg, rgba(3,8,6,0.72), rgba(3,8,6,0.1) 70%), ${coverBackground(theme, mode, base, { width: 960, height: 300 })}` : base;
   return (
-    <div className="r-coll-hero" style={{ background: `linear-gradient(135deg, ${c1}, ${c2})`, borderRadius: theme.cardRadius }}>
+    <div className="r-coll-hero" style={{ background: bg, borderRadius: theme.cardRadius }}>
       {icon}
       <div>
         <p className="r-eyebrow" style={{ color: '#e8f5e9' }}>{eyebrow}</p>
@@ -33,7 +36,7 @@ export function AlbumPage({ theme, album, onBack, currentId, playing, onPlay }) 
   return (
     <div className="r-main r-narrow">
       <BackLink theme={theme} onClick={onBack}>Back</BackLink>
-      <Hero theme={theme} c1={album.coverGradient1} c2={album.coverGradient2} eyebrow={`Album · ${album.moodCategory}`}
+      <Hero theme={theme} c1={album.coverGradient1} c2={album.coverGradient2} mode={album.moodCategory} eyebrow={`Album · ${album.moodCategory}`}
         title={album.title} meta={`${album.trackCount} pieces · ${minutes(tracks)} min`}
         icon={<MoodIcon themeId={theme.id} mood={MODE_ICON[album.moodCategory]} color="rgba(255,255,255,0.85)" size={44} />} />
       <p className="r-lede" style={{ color: theme.colors.textDim }}>{album.description}</p>

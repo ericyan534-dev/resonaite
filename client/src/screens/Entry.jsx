@@ -7,6 +7,7 @@ import { apiJson, TOKEN_KEY } from '../api';
 import { Mark } from '../components/Mark';
 import { GhostButton, PrimaryButton } from '../ui/primitives';
 import { SERIF } from '../ui/type';
+import { LivingScene } from '../scene/LivingScene';
 
 export function Entry({ theme, onEnter }) {
   const [mode, setMode] = useState('choose'); // choose | signin | register
@@ -35,8 +36,9 @@ export function Entry({ theme, onEnter }) {
   };
 
   return (
+    <LivingScene theme={theme} variant="entry" label="forest scene">
     <main className="r-entry">
-      <div className="r-entry-inner">
+      <div className="r-entry-inner r-entry-card">
         <Mark size={64} />
         <h1 className="r-entry-word" style={{ fontFamily: SERIF }}>resonaite</h1>
         <p className="r-entry-lede" style={{ color: theme.colors.textDim }}>
@@ -77,5 +79,6 @@ export function Entry({ theme, onEnter }) {
         {error && mode === 'choose' && <p className="r-error" role="alert">{error}</p>}
       </div>
     </main>
+    </LivingScene>
   );
 }

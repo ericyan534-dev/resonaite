@@ -23,6 +23,7 @@ const LABELS = {
   simulated: 'Simulated, live in this page',
   manual: 'Manual: you set the input',
   headset: 'MindWave headset, live',
+  'headset-sim': 'Simulated headset, serial stream',
 };
 
 function loadSaved() {
@@ -50,7 +51,8 @@ export function SignalProvider({ children }) {
       recorded: new RecordedSource('/sessions/simulated-01.json'),
       simulated: new SimulatedSource(),
       manual: new ManualSource(),
-      headset: new HeadsetSource(),
+      headset: new HeadsetSource(false),
+      'headset-sim': new HeadsetSource(true),
     };
   }
   const running = useRef(null);
@@ -72,6 +74,7 @@ export function SignalProvider({ children }) {
     manual: manualRef.current,
     position: 0,
     length: 0,
+    headset: null,
   });
 
   const persist = useCallback((patch) => {
@@ -90,6 +93,7 @@ export function SignalProvider({ children }) {
 
   const onEvent = useCallback((e) => {
     if (e.kind === 'status') { setState((s) => ({ ...s, status: e.text })); return; }
+    if (e.kind === 'headset') { setState((s) => ({ ...s, headset: e.status })); return; }
     const f = e.frame;
     const quality = signalQuality(f.poorSignal);
     if (quality !== 'good') {
@@ -115,7 +119,7 @@ export function SignalProvider({ children }) {
       history: [...s.history.slice(-(HISTORY - 1)), { t: f.t, bands: f.bands }],
       position: src instanceof RecordedSource ? src.position : s.position,
       length: src instanceof RecordedSource ? src.length : s.length,
-      status: s.sourceId === 'headset' ? '' : s.status,
+      status: s.sourceId.startsWith('headset') ? '' : s.status,
     }));
     emit({ quality, metrics: smoothed, dt: 1 });
   }, [emit]);
@@ -127,10 +131,13 @@ export function SignalProvider({ children }) {
   }, []);
 
   /** Switch source. The headset must be chosen from a click, since the browser asks for a port. */
+  const current = useRef(saved.sourceId);
   const selectSource = useCallback(async (id) => {
+    const previous = current.current;
     stopCurrent();
     for (const e of Object.values(emas.current)) e.reset();
-    setState((s) => ({ ...s, sourceId: id, label: LABELS[id], status: '', quality: 'good', metrics: null, shares: null, history: [], frames: 0 }));
+    current.current = id;
+    setState((s) => ({ ...s, sourceId: id, label: LABELS[id], status: '', quality: 'good', metrics: null, shares: null, history: [], frames: 0, headset: null }));
     const src = sources.current[id];
     try {
       if (id === 'manual') {
@@ -140,16 +147,16 @@ export function SignalProvider({ children }) {
         running.current = src;
         if (src instanceof RecordedSource) setState((s) => ({ ...s, label: src.label }));
       }
-      if (id !== 'headset') persist({ sourceId: id });
+      if (!id.startsWith('headset')) persist({ sourceId: id });
       return true;
     } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err);
-      const text = id === 'headset'
-        ? `No headset connected (${reason}). The recorded session is driving the engine again.`
-        : `This source could not start: ${reason}`;
-      if (id !== 'recorded') {
-        await selectSourceRef.current('recorded');
-      }
+      const headset = id.startsWith('headset');
+      const back = headset && !previous.startsWith('headset') ? previous : 'recorded';
+      const cancelled = err instanceof DOMException && err.name === 'NotFoundError';
+      const text = headset
+        ? (cancelled ? 'No port was chosen.' : `The headset could not be opened: ${err instanceof Error ? err.message : String(err)}.`)
+        : `This source could not start: ${err instanceof Error ? err.message : String(err)}`;
+      if (id !== back) await selectSourceRef.current(back);
       setState((s) => ({ ...s, status: text }));
       return false;
     }

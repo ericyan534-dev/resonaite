@@ -1,13 +1,14 @@
 import { EegSimulator } from './simulator';
 import type { EegFrame } from './metrics';
 import { parseSession, rowToFrame, type SessionFile } from './session';
-import { ThinkGearParser, type BandPowers } from './thinkgear';
+import { HeadsetLink, SimulatedSerial, type HeadsetStatus, type SerialLike } from './headset';
 
-export type SourceId = 'recorded' | 'simulated' | 'manual' | 'headset';
+export type SourceId = 'recorded' | 'simulated' | 'manual' | 'headset' | 'headset-sim';
 
 export type SourceEvent =
   | { kind: 'frame'; frame: EegFrame }
-  | { kind: 'status'; text: string };
+  | { kind: 'status'; text: string }
+  | { kind: 'headset'; status: HeadsetStatus };
 
 export interface SignalSource {
   readonly id: SourceId;
@@ -87,81 +88,35 @@ export class ManualSource implements SignalSource {
   stop(): void {}
 }
 
-// Minimal Web Serial types: lib.dom does not ship them yet.
-interface SerialPortLike {
-  open(o: { baudRate: number }): Promise<void>;
-  close(): Promise<void>;
-  readable: ReadableStream<Uint8Array> | null;
-}
-interface SerialLike {
-  requestPort(): Promise<SerialPortLike>;
-}
-
 export function webSerialAvailable(): boolean {
   return typeof navigator !== 'undefined' && 'serial' in navigator && window.isSecureContext;
 }
 
 /**
- * A NeuroSky MindWave read directly over Web Serial (Chrome and Edge on the
- * desktop). The dongle or Bluetooth serial port runs at 57600 baud and sends
- * ThinkGear packets; a frame is emitted each time a band-power row arrives,
- * which the headset does once per second.
+ * A NeuroSky MindWave over Web Serial (see headset.ts for the connection's
+ * life cycle). The simulated variant reads the same ThinkGear bytes from a
+ * stand-in port, for trying the pairing flow without a headset.
  */
 export class HeadsetSource implements SignalSource {
-  readonly id = 'headset' as const;
-  readonly label = 'MindWave headset, live';
-  private port: SerialPortLike | null = null;
-  private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
-  private stopped = false;
+  readonly id: SourceId;
+  readonly label: string;
+  private link: HeadsetLink | null = null;
 
-  async start(emit: (e: SourceEvent) => void): Promise<void> {
-    const serial = (navigator as unknown as { serial: SerialLike }).serial;
-    this.stopped = false;
-    this.port = await serial.requestPort();
-    await this.port.open({ baudRate: 57600 });
-    emit({ kind: 'status', text: 'Port open. Waiting for the headset’s first band-power reading, which takes a few seconds.' });
-    void this.read(emit);
+  constructor(private readonly simulated = false) {
+    this.id = simulated ? 'headset-sim' : 'headset';
+    this.label = simulated ? 'Simulated headset, serial stream' : 'MindWave headset, live';
   }
 
-  private async read(emit: (e: SourceEvent) => void): Promise<void> {
-    const parser = new ThinkGearParser();
-    let attention = 0;
-    let meditation = 0;
-    let poorSignal = 200;
-    let t = 0;
-    while (!this.stopped && this.port?.readable) {
-      this.reader = this.port.readable.getReader();
-      try {
-        for (;;) {
-          const { value, done } = await this.reader.read();
-          if (done) break;
-          for (const v of parser.push(value)) {
-            if (v.kind === 'attention') attention = v.value;
-            else if (v.kind === 'meditation') meditation = v.value;
-            else if (v.kind === 'poorSignal') poorSignal = v.value;
-            else if (v.kind === 'bands') {
-              t += 1;
-              emit({ kind: 'frame', frame: { t, bands: v.value as BandPowers, attention, meditation, poorSignal } });
-            }
-          }
-        }
-      } catch (e) {
-        if (!this.stopped) emit({ kind: 'status', text: `The headset connection dropped: ${e instanceof Error ? e.message : 'unknown error'}.` });
-        break;
-      } finally {
-        this.reader.releaseLock();
-      }
-    }
+  async start(emit: (e: SourceEvent) => void): Promise<void> {
+    const serial: SerialLike = this.simulated
+      ? new SimulatedSerial(1000)
+      : (navigator as unknown as { serial: SerialLike }).serial;
+    this.link = new HeadsetLink(serial, (frame) => emit({ kind: 'frame', frame }), (status) => emit({ kind: 'headset', status }));
+    await this.link.choose();
   }
 
   stop(): void {
-    this.stopped = true;
-    const port = this.port;
-    const reader = this.reader;
-    this.port = null;
-    void (async () => {
-      try { await reader?.cancel(); } catch { /* already released */ }
-      try { await port?.close(); } catch { /* already closed */ }
-    })();
+    this.link?.stop();
+    this.link = null;
   }
 }

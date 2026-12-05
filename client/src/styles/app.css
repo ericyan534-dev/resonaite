@@ -376,3 +376,62 @@ main:focus { outline: none; }
 input[type='range'] { accent-color: var(--accent); height: 24px; cursor: pointer; }
 .r-volume input { flex: 1; min-width: 0; }
 @media (max-width: 1240px) { .r-level { display: none; } }
+
+/* ── Living scenes ─────────────────────────────────── */
+.r-scene { position: relative; overflow: hidden; isolation: isolate; }
+.r-scene-layer { position: absolute; inset: 0; z-index: -1; }
+.r-scene-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.r-scene-content { position: relative; height: 100%; }
+.r-scene-still {
+  position: absolute; right: 12px; bottom: 12px; z-index: 2; width: 36px; height: 36px; display: grid; place-items: center;
+  border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); background: rgba(4,10,8,0.55); color: #f1f6f2;
+}
+.r-scene-still:hover { background: rgba(4,10,8,0.75); }
+.r-scene-hero { border-radius: 22px; min-height: 440px; margin: 12px 0 8px; display: flex; }
+.r-scene-hero .r-scene-content { display: flex; align-items: flex-start; width: 100%; min-height: 440px; }
+.r-scene-hero::before {
+  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(3,8,6,0.8) 0%, rgba(3,8,6,0.6) 34%, rgba(3,8,6,0.12) 58%, rgba(3,8,6,0) 72%);
+}
+.r-scene-hero .r-hero-text { max-width: 560px; padding: 40px 40px 36px; display: grid; gap: 10px; justify-items: start; color: #f3f7f4; }
+.r-scene-hero .r-lede { color: rgba(243,247,244,0.86); margin: 0 0 6px; }
+.r-hero-suggest { display: grid; gap: 4px; margin-bottom: 6px; }
+.r-hero-suggest .r-eyebrow { color: var(--accent); }
+.r-scene-session { border-radius: 16px; min-height: 320px; display: grid; place-items: center; }
+.r-scene-session .r-scene-content { display: grid; place-items: center; width: 100%; padding: 30px 0; }
+.r-timer { position: relative; width: 260px; height: 260px; display: grid; place-items: center; }
+.r-timer > canvas { position: absolute; inset: 0; }
+.r-timer-text { position: relative; display: grid; justify-items: center; color: #f3f7f4; }
+.r-timer-text span:last-child { font-size: 13px; color: rgba(243,247,244,0.82); }
+.r-scene-water { border-radius: 12px; height: 132px; margin-top: 12px; }
+.r-water-note {
+  position: absolute; left: 10px; bottom: 10px; right: 56px; margin: 0; padding: 6px 10px; border-radius: 8px;
+  font-size: 12px; color: #f3f7f4; background: rgba(3,8,6,0.7); width: fit-content;
+}
+.r-scene-entry { position: fixed; inset: 0; z-index: 2; }
+.r-scene-entry .r-entry { background: radial-gradient(ellipse at center, rgba(3,8,6,0.55), rgba(3,8,6,0.15) 70%); }
+.r-entry-card { padding: 32px 28px; border-radius: 22px; background: rgba(3,8,6,0.72); border: 1px solid rgba(255,255,255,0.08); }
+.r-rings-record { display: grid; place-items: center; margin: 8px 0 12px; }
+@media (max-width: 760px) {
+  .r-scene-hero { min-height: 520px; border-radius: 18px; }
+  .r-scene-hero .r-scene-content { align-items: flex-end; min-height: 540px; }
+  .r-scene-hero { min-height: 540px; }
+  .r-scene-hero::before { background: linear-gradient(0deg, rgba(3,8,6,0.88) 0%, rgba(3,8,6,0.74) 52%, rgba(3,8,6,0) 78%); }
+  .r-scene-hero .r-hero-text { max-width: none; width: 100%; padding: 24px 64px 24px 20px; }
+  .r-entry-card { padding: 24px 18px; }
+}
+.r-scene-entry .r-scene-content { overflow-y: auto; }
+
+/* ── Headset ───────────────────────────────────────── */
+.r-headset-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 14px; }
+.r-flow { width: min(640px, 100%); }
+.r-steps { list-style: none; padding: 0; margin: 14px 0 4px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.r-steps li { height: 4px; border-radius: 2px; }
+.r-flow-body { display: grid; gap: 12px; margin-top: 14px; font-size: 15px; line-height: 1.6; }
+.r-flow-body p { max-width: 62ch; }
+.r-flow-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.r-contact { display: flex; gap: 18px; align-items: center; padding: 14px; border-radius: 14px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.03); }
+.r-contact-word { font-size: 24px; }
+code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.92em; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,0.08); }
+.r-tile-tag { position: absolute; left: 12px; top: 10px; margin: 0; padding: 3px 8px; border-radius: 6px; color: #f3f7f4; background: rgba(3,8,6,0.6); }
+.r-tile-art { position: relative; }

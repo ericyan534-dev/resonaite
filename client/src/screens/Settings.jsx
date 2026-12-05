@@ -4,15 +4,15 @@
  * works (what the engine and the control law do, in the code's own terms).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, ChevronRight, LogOut, SlidersHorizontal, User } from 'lucide-react';
+import { BookOpen, ChevronRight, LogOut, Radio, SlidersHorizontal, User } from 'lucide-react';
 import { apiJson, TOKEN_KEY } from '../api';
 import { useData } from '../data/DataContext';
 import { THEMES } from '../theme/themes';
-import { MoodIcon } from '../theme/MoodIcon';
 import { MODE_IDS, PRESETS } from '../engine/presets';
 import { BackLink, GhostButton, Panel, PageTitle, PrimaryButton, SectionTitle } from '../ui/primitives';
 import { MOOD_LABEL } from './Mood';
 import { SERIF } from '../ui/type';
+import { coverBackground, THEME_HOUR } from '../scene/stills';
 
 const fmtMinutes = (s) => (s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`);
 
@@ -246,8 +246,22 @@ function HowItWorks({ theme, onBack }) {
         <li><strong>Recorded</strong> replays a stored band-power file once a second. The file in the app is twelve minutes of the simulator saved to disk, and its label says so.</li>
         <li><strong>Simulated</strong> runs that simulator live: a hidden arousal value wanders slowly, engagement rises with it, and alpha share and meditation fall with it.</li>
         <li><strong>Manual</strong> gives you the number on a dial; the law treats it as it treats a measured one.</li>
-        <li><strong>Headset</strong> reads a MindWave at 57,600 baud over Web Serial and parses its ThinkGear packets in the page.</li>
+        <li><strong>Headset</strong> reads a MindWave at 57,600 baud over Web Serial and parses its ThinkGear packets in the page. If the stream stops, the app tries the same port again every two seconds for half a minute.</li>
+        <li><strong>Simulated headset</strong> sends the simulator’s readings as ThinkGear packets through a stand-in port, so the pairing steps and the parser run as they would with a headset.</li>
       </ul>
+      <h2 className="r-h2" style={{ fontFamily: SERIF }}>The scenes</h2>
+      <p>
+        Each theme is a place: a lake in a fir forest, a coast, a mountain lake, dunes. Its sky follows the clock on your device
+        and the mode: clearer in Focus, warmer in Relax, dimmer in Sleep. Only what the app is doing moves it. The water rises and falls with the swing the engine
+        applies, at a quarter of the pulse rate so the eye can follow it; Bypass and a paused track leave it still, and ×4 makes
+        it heave. The trees and grass move with the signal the control law reads, the light in the air brightens with the
+        music’s level, and mist comes in while a headset has poor contact.
+      </p>
+      <p>
+        In a session, each minute you play lays down a growth ring around the clock: wider where the pulse went deeper, lighter
+        where the signal sat higher. The button in a scene’s corner holds every scene still, and with reduced motion set on your
+        device they are painted once and stay still.
+      </p>
       <h2 className="r-h2" style={{ fontFamily: SERIF }}>The rates</h2>
       <p>
         The presets are named after the EEG bands their rates fall in: 2 Hz is in delta, 10 Hz in alpha, 18 Hz in beta. The modulation
@@ -257,7 +271,7 @@ function HowItWorks({ theme, onBack }) {
   );
 }
 
-export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, notify, onNotify }) {
+export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, notify, onNotify, onConnectHeadset }) {
   const [sub, setSub] = useState('main');
   if (sub === 'account') return <Account theme={theme} user={user} onUserUpdate={onUserUpdate} onBack={() => setSub('main')} />;
   if (sub === 'about') return <About theme={theme} onBack={() => setSub('main')} />;
@@ -271,9 +285,7 @@ export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, n
         {Object.values(THEMES).map((t) => (
           <button key={t.id} type="button" role="radio" aria-checked={t.id === themeKey} className="r-theme" onClick={() => onThemeChange(t.id)}
             style={{ borderColor: t.id === themeKey ? t.colors.accent : t.colors.glassBorder, borderRadius: t.cardRadius }}>
-            <span className="r-theme-art" style={{ background: `linear-gradient(${t.gradientAngle}deg, ${t.colors.bg1}, ${t.colors.bg3}, ${t.colors.bg4})` }}>
-              <MoodIcon themeId={t.id} mood="calm" color={t.colors.accent} size={26} />
-            </span>
+            <span className="r-theme-art" style={{ background: coverBackground(t, 'focus', `linear-gradient(${t.gradientAngle}deg, ${t.colors.bg1}, ${t.colors.bg3}, ${t.colors.bg4})`, { width: 320, height: 140 }, THEME_HOUR[t.id]) }} />
             <span className="r-theme-body" style={{ background: t.colors.bg2, color: t.colors.text }}>
               <span style={{ fontFamily: SERIF, fontSize: 16 }}>{t.name}</span>
               <span style={{ color: t.colors.textDim, fontSize: 13 }}>{t.description}</span>
@@ -298,6 +310,7 @@ export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, n
       <div className="r-navrows">
         <NavRow theme={theme} icon={User} title={user.isGuest ? 'Guest account' : user.displayName || 'Account'}
           note={user.isGuest ? 'Save it with an email, see your listening' : 'Name, password, your listening'} onClick={() => setSub('account')} />
+        <NavRow theme={theme} icon={Radio} title="Headset" note="Connect a NeuroSky MindWave, or try a simulated one" onClick={onConnectHeadset} />
         <NavRow theme={theme} icon={SlidersHorizontal} title="How it works" note="The engine, the control law and the signal sources" onClick={() => setSub('how')} />
         <NavRow theme={theme} icon={BookOpen} title="About and music credits" note="What Resonaite is, and the fifteen pieces it plays" onClick={() => setSub('about')} />
       </div>

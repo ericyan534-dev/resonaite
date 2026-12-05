@@ -12,7 +12,7 @@ import { fmtDuration, trackMeta } from '../ui/primitives';
 import { usePrefersReducedMotion } from '../ui/hooks';
 import { SERIF } from '../ui/type';
 
-const SHORT_SOURCE = { recorded: 'Recorded', simulated: 'Simulated', manual: 'Manual', headset: 'Headset' };
+const SHORT_SOURCE = { recorded: 'Recorded', simulated: 'Simulated', manual: 'Manual', headset: 'Headset', 'headset-sim': 'Simulated headset' };
 const MODE_TITLES = { sequential: 'Play in order', loop: 'Repeat this track', shuffle: 'Shuffle' };
 
 /** The real output waveform from the engine, not a decoration. */

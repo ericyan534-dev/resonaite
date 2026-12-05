@@ -11,6 +11,7 @@ import { GainScope, PulseScope, Readouts, usePulseReadout } from './ModulationDi
 import { SourceLine } from './SignalSheet';
 import { Chip } from '../ui/primitives';
 import { useEscape } from '../ui/hooks';
+import { LivingScene } from '../scene/LivingScene';
 
 export function EffectKeys({ theme }) {
   const engine = useEngine();
@@ -72,6 +73,9 @@ export function ModulationPanel({ theme, show, onClose, onOpenSignal, playing })
           <h2 id="mod-title" className="r-h2">Modulation</h2>
           <button type="button" className="r-icon-btn" onClick={close} aria-label="Close the modulation panel"><X size={18} /></button>
         </header>
+        <LivingScene theme={theme} variant="water" playing={playing && engine.active} label="water">
+          <p className="r-water-note">The water rises and falls with the swing the engine applies; Bypass stills it.</p>
+        </LivingScene>
         <p className="r-note">
           The engine adds the music&apos;s middle band back on top of it and swings its level at the preset rate.
           Bypass plays the original; ×4 makes the swing four times deeper so it is easy to hear.
