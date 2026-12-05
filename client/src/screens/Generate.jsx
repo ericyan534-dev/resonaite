@@ -102,7 +102,7 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
 
   return (
     <div className="r-main r-narrow">
-      <header className="r-banner" style={{ background: `linear-gradient(90deg, rgba(3,8,6,0.78), rgba(3,8,6,0.2) 72%), ${coverBackground(theme, 'focus', theme.colors.bg3, { width: 960, height: 300 }, 6.4)}` }}>
+      <header className="r-banner" style={{ background: `linear-gradient(90deg, rgba(3,8,6,0.86), rgba(3,8,6,0.55) 55%, rgba(3,8,6,0.2) 85%), ${coverBackground(theme, 'focus', theme.colors.bg3, { width: 960, height: 300 }, 6.4)}` }}>
         <p className="r-eyebrow r-on-scene">Create</p>
         <h1 className="r-h1 r-on-scene-title" style={{ fontFamily: SERIF }}>Make a piece from a few words</h1>
         <p className="r-on-scene">An instrumental of two to four minutes, saved to your library and ready for sessions.</p>

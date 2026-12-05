@@ -253,8 +253,9 @@ function HowItWorks({ theme, onBack }) {
       </p>
       <p>
         In a session, each minute you play lays down a growth ring around the clock: wider where the pulse went deeper, lighter
-        where the signal sat higher. The button in a scene’s corner holds every scene still, and with reduced motion set on your
-        device they are painted once and stay still.
+        where the signal sat higher. The Sessions page keeps the rings of every session you finish. The button in a scene’s corner
+        holds every scene still, and with reduced motion set on your device they are painted once and stay still. On a device
+        that draws them slowly, the scenes first use fewer pixels, then a simpler picture without cloud.
       </p>
       <h2 className="r-h2" style={{ fontFamily: SERIF }}>The rates</h2>
       <p>

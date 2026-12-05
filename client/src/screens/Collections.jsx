@@ -17,7 +17,7 @@ function Hero({ theme, eyebrow, title, meta, mode }) {
   const m = mode || suggestedMode(Math.floor(hourNow()));
   const still = coverBackground(theme, m, theme.colors.bg3, { width: 960, height: 300 }, hour);
   return (
-    <header className="r-banner r-banner-tall" style={{ background: `linear-gradient(90deg, rgba(3,8,6,0.78), rgba(3,8,6,0.15) 72%), ${still}` }}>
+    <header className="r-banner r-banner-tall" style={{ background: `linear-gradient(90deg, rgba(3,8,6,0.84), rgba(3,8,6,0.5) 55%, rgba(3,8,6,0.15) 85%), ${still}` }}>
       <p className="r-eyebrow r-on-scene">{eyebrow}</p>
       <h1 className="r-h1 r-on-scene-title" style={{ fontFamily: SERIF }}>{title}</h1>
       <p className="r-on-scene">{meta}</p>

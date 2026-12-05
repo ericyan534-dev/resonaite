@@ -30,6 +30,8 @@ export function hourNow() {
 const stats = { frameMs: 0, intervalMs: 0, scale: 1, frames: 0, mode: 'idle', quality: 'high' };
 
 // The picture's quality, shared by every scene: high unless ?quality=low, or until frames run long at the lowest resolution.
+const PIXEL = new Uint8Array(4);
+const MEASURE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('measure');
 let lowQuality = typeof location !== 'undefined' && new URLSearchParams(location.search).get('quality') === 'low';
 if (typeof window !== 'undefined') window.__resonaiteScene = stats;
 
@@ -238,7 +240,10 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
         world: L.world, sky: s.sky, land: L.land, swell: s.swell, phase: s.phase, wind: L.wind,
         windPhase: s.windPhase, light: s.light, mist: s.mist, horizon: tall ? 0.6 : HORIZON[variant] ?? 0.4,
       });
+      // With ?measure in the address, wait for the GPU so the cost includes the drawing itself.
+      if (MEASURE) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL);
       const cost = performance.now() - t0;
+      if (MEASURE) { stats.gpuMs = (stats.gpuMs ?? cost) * 0.9 + cost * 0.1; stats.maxMs = Math.max(stats.maxMs ?? 0, cost); }
 
       // Frame budget: when frames run long, draw fewer pixels; recover slowly.
       stats.frameMs = stats.frameMs * 0.9 + cost * 0.1;

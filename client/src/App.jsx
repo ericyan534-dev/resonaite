@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { api, TOKEN_KEY } from './api';
 import { THEMES } from './theme/themes';
-import { SignalProvider } from './signal/SignalContext';
+import { SignalProvider, useSignal } from './signal/SignalContext';
 import { EngineProvider, useEngine } from './audio/EngineContext';
 import { DataProvider, useData } from './data/DataContext';
 import { WorldBackdrop, useSky } from './scene/WorldBackdrop';
@@ -32,6 +32,7 @@ const PLAY_MODES = ['sequential', 'loop', 'shuffle'];
 function Shell() {
   const engine = useEngine();
   const data = useData();
+  const signal = useSignal();
   const [themeKey, setThemeKey] = useState(() => localStorage.getItem('resonaite_theme') || 'forest');
   const theme = THEMES[themeKey] || THEMES.forest;
   const [screen, setScreen] = useState(localStorage.getItem(TOKEN_KEY) ? 'loading' : 'entry');
@@ -313,6 +314,19 @@ function Shell() {
               </div>
             )}
             {data.error && <div className="r-main"><p className="r-error" role="alert">{data.error}</p></div>}
+            {signal.sourceId.startsWith('headset') && ['lost', 'reconnecting', 'failed'].includes(signal.headset?.stage) && !headsetOpen && (
+              <div className="r-main">
+                <div className="r-notice r-notice-calm" role="status">
+                  <p>{signal.headset.stage === 'failed'
+                    ? 'The headset stopped sending and did not come back. The engine is holding its last setting.'
+                    : 'The headset went quiet. Trying the same port again; the engine holds its last setting meanwhile.'}</p>
+                  <span className="r-notice-actions">
+                    <button type="button" className="r-pill" onClick={openHeadset}>Reconnect</button>
+                    <button type="button" className="r-pill" onClick={() => { void signal.selectSource('recorded'); }}>Use the recording</button>
+                  </span>
+                </div>
+              </div>
+            )}
             <main id="content" tabIndex={-1}>
               {page === 'home' && <Home theme={theme} user={user} resume={resume} onResume={resumePlay} {...listProps} onAlbumOpen={openAlbum} onSessionStart={startSession}
                 onOpenSessions={() => go('session')} onOpenLibrary={() => go('library')} />}
