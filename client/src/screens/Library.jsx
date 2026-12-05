@@ -8,8 +8,10 @@ import { useData } from '../data/DataContext';
 import { Chip, Panel, PageTitle, PrimaryButton, SectionTitle, TrackList } from '../ui/primitives';
 import { SERIF } from '../ui/type';
 import { Grove } from '../components/Grove';
+import { coverBackground } from '../scene/stills';
 
 const TABS = [
+  { id: 'all', label: 'All pieces' },
   { id: 'saved', label: 'Saved' },
   { id: 'liked', label: 'Liked' },
   { id: 'created', label: 'Made by you' },
@@ -18,7 +20,7 @@ const TABS = [
 
 export function Library({ theme, currentId, playing, onPlay, onAlbumOpen, onPlaylistOpen, onCreate }) {
   const data = useData();
-  const [tab, setTab] = useState('saved');
+  const [tab, setTab] = useState('all');
   const [q, setQ] = useState('');
   const [newName, setNewName] = useState('');
   const [error, setError] = useState('');
@@ -27,12 +29,14 @@ export function Library({ theme, currentId, playing, onPlay, onAlbumOpen, onPlay
   const list = useMemo(() => {
     const base = tab === 'liked' ? saved.filter((t) => data.library.get(t.id)?.liked)
       : tab === 'created' ? data.tracks.filter((t) => t.source === 'generated')
-        : saved;
+        : tab === 'all' ? data.tracks
+          : saved;
     const needle = q.trim().toLowerCase();
     return needle ? base.filter((t) => `${t.title} ${t.artist}`.toLowerCase().includes(needle)) : base;
   }, [tab, saved, data.library, data.tracks, q]);
 
   const empty = {
+    all: data.loaded ? 'The library is empty.' : 'Loading the library…',
     saved: 'Nothing saved yet. Use the ⋯ button on any track to add it, or like it with the heart.',
     liked: 'No liked tracks yet. The heart on any track likes it and saves it here.',
     created: 'Nothing made yet. Create turns a description into an instrumental piece.',
@@ -46,7 +50,9 @@ export function Library({ theme, currentId, playing, onPlay, onAlbumOpen, onPlay
 
   return (
     <div className="r-main r-narrow">
-      <PageTitle theme={theme} title="Your library" />
+      <PageTitle theme={theme} title="Library">
+        Every piece you can play, what you saved and liked, and your playlists.
+      </PageTitle>
       <Grove theme={theme} tracks={data.tracks} library={data.library} currentId={currentId} playing={playing} onPlay={onPlay} />
 
       <div className="r-chip-row" role="tablist" aria-label="Library sections">
@@ -63,7 +69,7 @@ export function Library({ theme, currentId, playing, onPlay, onAlbumOpen, onPlay
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by title or artist" />
           </label>
           <Panel theme={theme} style={{ padding: '4px 12px' }}>
-            <TrackList theme={theme} tracks={list} currentId={currentId} playing={playing} onPlay={onPlay}
+            <TrackList theme={theme} tracks={list} currentId={currentId} playing={playing} onPlay={onPlay} showMood={tab === "all"}
               empty={q ? 'Nothing here matches that search.' : empty} />
           </Panel>
           {tab === 'created' && list.length === 0 && (
@@ -102,11 +108,16 @@ export function Library({ theme, currentId, playing, onPlay, onAlbumOpen, onPlay
       )}
 
       <SectionTitle theme={theme}>Albums</SectionTitle>
-      <div className="r-chip-row">
+      <div className="r-tiles r-tiles-compact">
         {data.albums.map((a) => (
-          <button key={a.id} type="button" className="r-chip" onClick={() => onAlbumOpen(a)}
-            style={{ borderColor: theme.colors.glassBorder, background: 'rgba(255,255,255,0.04)', color: theme.colors.text }}>
-            {a.title} <span style={{ color: theme.colors.textDim }}>· {a.moodCategory}</span>
+          <button key={a.id} type="button" className="r-tile" onClick={() => onAlbumOpen(a)}>
+            <span className="r-tile-art" style={{ background: coverBackground(theme, a.moodCategory, theme.colors.bg3) }}>
+              <span className="r-tile-tag">{a.moodCategory}</span>
+            </span>
+            <span className="r-tile-body">
+              <span className="r-tile-title" style={{ fontFamily: SERIF }}>{a.title}</span>
+              <span className="r-tile-meta">{a.trackCount} pieces</span>
+            </span>
           </button>
         ))}
       </div>

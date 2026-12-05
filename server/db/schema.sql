@@ -113,6 +113,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   ended_at DATETIME,
   duration_seconds INTEGER,
   rounds_completed INTEGER,
+  rings_json TEXT,
   mood_before TEXT,
   mood_after TEXT,
   notes TEXT,

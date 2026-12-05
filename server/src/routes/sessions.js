@@ -9,6 +9,19 @@ const MODES = ['focus', 'relax', 'sleep'];
 const SLACK = 30;
 const router = express.Router();
 
+/**
+ * A session's growth rings: one per minute played, each the mean pulse depth
+ * (0 to 8) and where the signal sat (0 to 1). Numbers only; anything else is dropped.
+ */
+function cleanRings(raw) {
+  if (!Array.isArray(raw)) return null;
+  const out = raw.slice(0, 240).map((r) => ({
+    d: Math.round(Math.min(8, Math.max(0, Number(r?.depth ?? r?.d) || 0)) * 100) / 100,
+    s: Math.round(Math.min(1, Math.max(0, Number(r?.signal ?? r?.s) || 0)) * 100) / 100,
+  }));
+  return out.length ? JSON.stringify(out) : null;
+}
+
 const mood = (m) => (m === null || m === undefined ? null : MOODS.includes(m) ? m : undefined);
 
 router.post('/', authenticate, (req, res, next) => {
@@ -40,8 +53,9 @@ router.patch('/:id', authenticate, (req, res, next) => {
     const duration = Number.isFinite(claimed) && claimed >= 0 ? Math.min(Math.floor(claimed), elapsed + SLACK) : null;
     const rounds = Number.isInteger(req.body.roundsCompleted) && req.body.roundsCompleted >= 0 ? Math.min(req.body.roundsCompleted, 12) : null;
     db.prepare(`UPDATE sessions SET ended_at = ?, duration_seconds = COALESCE(?, duration_seconds),
-      rounds_completed = COALESCE(?, rounds_completed), mood_after = COALESCE(?, mood_after) WHERE id = ?`)
-      .run(new Date().toISOString(), duration, rounds, after, s.id);
+      rounds_completed = COALESCE(?, rounds_completed), mood_after = COALESCE(?, mood_after),
+      rings_json = COALESCE(?, rings_json) WHERE id = ?`)
+      .run(new Date().toISOString(), duration, rounds, after, cleanRings(req.body.rings), s.id);
     res.json({ success: true, durationSeconds: duration });
   } catch (err) { next(err); }
 });
@@ -52,8 +66,8 @@ router.get('/stats', authenticate, (req, res, next) => {
     const uid = req.user.id;
     const totals = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(duration_seconds), 0) AS secs
       FROM sessions WHERE user_id = ? AND duration_seconds IS NOT NULL`).get(uid);
-    const recent = db.prepare(`SELECT id, preset_name, started_at, duration_seconds, rounds_completed, mood_before, mood_after
-      FROM sessions WHERE user_id = ? AND duration_seconds IS NOT NULL ORDER BY started_at DESC LIMIT 10`).all(uid);
+    const recent = db.prepare(`SELECT id, preset_name, started_at, duration_seconds, rounds_completed, mood_before, mood_after, rings_json
+      FROM sessions WHERE user_id = ? AND duration_seconds IS NOT NULL ORDER BY started_at DESC LIMIT 24`).all(uid);
     res.json({
       totalSessions: totals.n,
       totalSeconds: totals.secs,
@@ -63,6 +77,7 @@ router.get('/stats', authenticate, (req, res, next) => {
       recentSessions: recent.map((s) => ({
         id: s.id, presetName: s.preset_name, startedAt: s.started_at, durationSeconds: s.duration_seconds,
         roundsCompleted: s.rounds_completed, moodBefore: s.mood_before, moodAfter: s.mood_after,
+        rings: s.rings_json ? JSON.parse(s.rings_json).map((r) => ({ depth: r.d, signal: r.s })) : [],
       })),
     });
   } catch (err) { next(err); }

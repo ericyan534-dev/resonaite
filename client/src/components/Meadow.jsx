@@ -103,16 +103,16 @@ export function Meadow({ theme, height = 120 }) {
       });
       g.globalAlpha = 1;
       // Labels for the two marks, on a chip so the blades never hide them.
-      g.font = '11px system-ui, sans-serif';
+      g.font = '14px "IBM Plex Sans", system-ui, sans-serif';
       for (const [x, text] of [[a[0].x, `pulse deepens below ${a[0].x.toFixed(2)}`], [a[a.length - 1].x, `eases above ${a[a.length - 1].x.toFixed(2)}`]]) {
         const y = yOf(x);
         const tw = g.measureText(text).width + 10;
         g.fillStyle = L.colors.bg2;
         g.globalAlpha = 0.85;
-        g.fillRect(w - tw - 4, y - 8, tw, 16);
+        g.fillRect(w - tw - 4, y - 10, tw, 20);
         g.globalAlpha = 1;
         g.fillStyle = L.colors.text;
-        g.fillText(text, w - tw + 1, y + 4);
+        g.fillText(text, w - tw + 1, y + 5);
       }
       if (L.poorNow) {
         const m = g.createLinearGradient(0, 0, 0, h);

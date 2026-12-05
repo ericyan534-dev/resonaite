@@ -8,7 +8,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { apiJson, ApiError } from '../api';
 import { useData } from '../data/DataContext';
-import { Chip, Panel, PageTitle, PrimaryButton, TrackList } from '../ui/primitives';
+import { Panel, PrimaryButton, SectionTitle, TrackList } from '../ui/primitives';
+import { SERIF } from '../ui/type';
+import { coverBackground } from '../scene/stills';
 
 const KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'].flatMap((k) => [`${k} Major`, `${k} Minor`]);
 const MAX = 400;
@@ -94,38 +96,30 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
     }
   };
 
+  const mine = data.tracks.filter((t) => t.source === 'generated');
+  const stage = !job ? -1 : job.status === 'pending' ? 0 : job.status === 'processing' ? 1 : job.status === 'completed' ? 2 : -1;
+  const left = quota && quota.enabled ? Math.max(0, Math.min(quota.remainingToday, quota.globalRemaining)) : 0;
+
   return (
     <div className="r-main r-narrow">
-      <PageTitle theme={theme} eyebrow="Create" title="Make a piece from a description">
-        Describe the music you want. It comes back as an instrumental of two to four minutes, saved to your library.
-      </PageTitle>
+      <header className="r-banner" style={{ background: `linear-gradient(90deg, rgba(3,8,6,0.78), rgba(3,8,6,0.2) 72%), ${coverBackground(theme, 'focus', theme.colors.bg3, { width: 960, height: 300 }, 6.4)}` }}>
+        <p className="r-eyebrow r-on-scene">Create</p>
+        <h1 className="r-h1 r-on-scene-title" style={{ fontFamily: SERIF }}>Make a piece from a few words</h1>
+        <p className="r-on-scene">An instrumental of two to four minutes, saved to your library and ready for sessions.</p>
+      </header>
 
-      <Panel theme={theme} as="form" onSubmit={go} style={{ display: 'grid', gap: 14 }}>
-        <div className="r-chip-row" role="group" aria-label="Detail">
-          <Chip theme={theme} on={mode === 'simple'} onClick={() => setMode('simple')}>Simple</Chip>
-          <Chip theme={theme} on={mode === 'advanced'} onClick={() => setMode('advanced')}>With tempo and key</Chip>
-        </div>
-        <label className="r-field">Description
+      <Panel theme={theme} as="form" onSubmit={go} className="r-create">
+        <label className="r-field r-field-big">Describe the music
           <textarea className="r-input" rows={3} maxLength={MAX} value={prompt} onChange={(e) => setPrompt(e.target.value)}
             placeholder="Warm piano and soft strings for reading late at night" />
-          <span style={{ textAlign: 'right' }}>{prompt.length} / {MAX}</span>
+          <span className="r-field-count">{prompt.length} / {MAX}</span>
         </label>
 
-        <div className="r-switch-row" style={{ padding: 0 }}>
-          <span>
-            <span className="r-switch-label">Expand the description</span>
-            <span className="r-note">A language model writes a fuller style brief from your words before the music is made.</span>
-          </span>
-          <button type="button" role="switch" aria-checked={enhance} aria-label="Expand the description" className="r-switch" onClick={() => setEnhance(!enhance)}
-            style={{ background: enhance ? theme.colors.accent : theme.colors.glassBorder }}>
-            <span className="r-switch-knob" />
-          </button>
-        </div>
-
-        {mode === 'advanced' && (
-          <div className="r-grid-2">
+        <details className="r-disclose" open={mode === 'advanced'} onToggle={(e) => setMode(e.currentTarget.open ? 'advanced' : 'simple')}>
+          <summary>Tempo, key and things to avoid</summary>
+          <div className="r-grid-2" style={{ marginTop: 12 }}>
             <label className="r-field">Tempo, {bpm} BPM
-              <input type="range" min="40" max="180" value={bpm} onChange={(e) => setBpm(Number(e.target.value))} style={{ accentColor: theme.colors.accent }} />
+              <input type="range" min="40" max="180" value={bpm} onChange={(e) => setBpm(Number(e.target.value))} />
             </label>
             <label className="r-field">Key
               <select className="r-input" value={musKey} onChange={(e) => setMusKey(e.target.value)}>
@@ -136,50 +130,75 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
               <input className="r-input" value={avoid} maxLength={200} onChange={(e) => setAvoid(e.target.value)} placeholder="Drums, distortion" />
             </label>
           </div>
-        )}
+        </details>
 
-        <p className="r-note" role="status">{quotaLine(quota)}</p>
+        <div className="r-switch-row">
+          <span>
+            <span className="r-switch-label">Expand my words first</span>
+            <span className="r-note">A language model turns a short description into a fuller style brief before the music is made.</span>
+          </span>
+          <button type="button" role="switch" aria-checked={enhance} aria-label="Expand my words first" className="r-switch" onClick={() => setEnhance(!enhance)}
+            style={{ background: enhance ? theme.colors.accent : theme.colors.glassBorder }}>
+            <span className="r-switch-knob" />
+          </button>
+        </div>
+
         {error && <p className="r-error" role="alert">{error}</p>}
 
-        <PrimaryButton theme={theme} type="submit" disabled={busy || blocked || !prompt.trim()}>
-          <Sparkles size={16} aria-hidden="true" />
-          {busy ? 'Making your piece…' : 'Make it'}
-        </PrimaryButton>
-
-        {busy && (
-          <p className="r-note" aria-live="polite">
-            {job.status === 'pending' ? 'Shaping the description.' : 'The music is being rendered.'} {fmtClock(job.elapsedSeconds || 0)} so far; this usually takes one to three minutes. You can leave this page.
+        <div className="r-create-go">
+          <PrimaryButton theme={theme} type="submit" disabled={busy || blocked || !prompt.trim()}>
+            <Sparkles size={18} aria-hidden="true" />
+            {busy ? 'Making your piece…' : 'Make the piece'}
+          </PrimaryButton>
+          <p className="r-allowance" role="status">
+            {quota && quota.enabled && !blocked ? <><strong>{left}</strong> {left === 1 ? 'piece' : 'pieces'} left today</> : quotaLine(quota)}
           </p>
+        </div>
+
+        {(busy || stage === 2) && (
+          <ol className="r-progress" aria-label="Progress">
+            {['Shaping your words', 'Rendering the music', 'Saved to your library'].map((label, i) => (
+              <li key={label} data-state={stage > i || stage === 2 ? 'done' : stage === i ? 'now' : 'later'}>
+                <span className="r-progress-dot" aria-hidden="true" />
+                <span>{label}{stage === i && busy ? ` · ${fmtClock(job.elapsedSeconds || 0)}` : ''}</span>
+              </li>
+            ))}
+          </ol>
         )}
+        {busy && <p className="r-note" aria-live="polite">This usually takes one to three minutes. You can leave this page; a note appears in the top bar when it is ready.</p>}
         {job?.status === 'failed' && <p className="r-error" role="alert">{job.error}</p>}
       </Panel>
 
       {job?.status === 'completed' && job.track && (
-        <>
-          <p className="r-success" style={{ marginTop: 18 }}>Done. “{job.track.title}” is saved in your library under Made by you.</p>
-          <Panel theme={theme} style={{ padding: '4px 12px', marginTop: 10 }}>
-            <TrackList theme={theme} tracks={[job.track]} currentId={currentId} playing={playing} onPlay={onPlay} />
-          </Panel>
-        </>
+        <Panel theme={theme} className="r-made" style={{ padding: '4px 12px' }}>
+          <TrackList theme={theme} tracks={[job.track]} currentId={currentId} playing={playing} onPlay={onPlay} />
+        </Panel>
       )}
 
-      {history.length > 0 && (
-        <>
-          <h2 className="r-h3" style={{ marginTop: 28 }}>Your recent attempts</h2>
+      <SectionTitle theme={theme} note={mine.length ? `${mine.length}` : undefined}>Your pieces</SectionTitle>
+      {mine.length ? (
+        <Panel theme={theme} style={{ padding: '4px 12px' }}>
+          <TrackList theme={theme} tracks={mine} currentId={currentId} playing={playing} onPlay={onPlay} />
+        </Panel>
+      ) : (
+        <p className="r-empty-note">Pieces you make appear here and in your library, where sessions can use them too.</p>
+      )}
+
+      {history.some((h) => h.status === 'failed') && (
+        <details className="r-disclose" style={{ marginTop: 18 }}>
+          <summary>Attempts that did not finish</summary>
           <ul className="r-list">
-            {history.map((h) => (
-              <li key={h.jobId} className="r-hist" style={{ borderColor: theme.colors.glassBorder }}>
+            {history.filter((h) => h.status === 'failed').map((h) => (
+              <li key={h.jobId} className="r-hist">
                 <span>{new Date(h.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
-                <span className={h.status === 'failed' ? 'r-err-text' : undefined} style={h.status === 'failed' ? undefined : { color: theme.colors.textDim }}>
-                  {h.status === 'completed' ? `Made “${h.track?.title}”` : h.status === 'failed' ? h.error : 'In progress'}
-                </span>
+                <span className="r-err-text">{h.error}</span>
               </li>
             ))}
           </ul>
-        </>
+        </details>
       )}
-      <p className="r-note" style={{ marginTop: 24 }}>
-        Your description goes to the language-model and music services that make the piece; Resonaite keeps only the title and style tags they produce.
+      <p className="r-note" style={{ marginTop: 28 }}>
+        Your words go to the language-model and music services that make the piece; Resonaite keeps only the title and style tags they return.
       </p>
     </div>
   );

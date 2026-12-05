@@ -103,7 +103,7 @@ export function Grove({ theme, tracks, library, currentId, playing, onPlay }) {
       const ground = h - 26;
       g.fillStyle = L.colors.bg1;
       g.fillRect(0, ground, w, 2);
-      g.font = '12px system-ui, sans-serif';
+      g.font = '14px "IBM Plex Sans", system-ui, sans-serif';
       g.textAlign = 'center';
       for (const st of stands) {
         g.fillStyle = L.colors.textDim;

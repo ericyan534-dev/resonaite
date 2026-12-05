@@ -13,6 +13,7 @@ export function DataProvider({ children }) {
   const [albums, setAlbums] = useState([]);
   const [library, setLibrary] = useState(new Map());
   const [playlists, setPlaylists] = useState([]);
+  const [stats, setStats] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
 
@@ -32,8 +33,14 @@ export function DataProvider({ children }) {
     setPlaylists(d.playlists);
   }, []);
 
+  /** The account's listening record: totals and recent sessions with their rings. */
+  const refreshStats = useCallback(async () => {
+    try { setStats(await apiJson('/api/sessions/stats')); } catch { /* the record is optional; the rest still loads */ }
+  }, []);
+
   const refreshAll = useCallback(async () => {
     try {
+      void refreshStats();
       const [, a] = await Promise.all([refreshTracks(), apiJson('/api/albums'), refreshLibrary(), refreshPlaylists()]);
       setAlbums(a.albums);
       setError('');
@@ -42,7 +49,7 @@ export function DataProvider({ children }) {
     } finally {
       setLoaded(true);
     }
-  }, [refreshTracks, refreshLibrary, refreshPlaylists]);
+  }, [refreshTracks, refreshLibrary, refreshPlaylists, refreshStats]);
 
   // Load once when a token is already saved; the shell calls refreshAll after signing in.
   useEffect(() => {
@@ -87,10 +94,10 @@ export function DataProvider({ children }) {
   }, [refreshPlaylists]);
 
   const value = useMemo(() => ({
-    tracks, albums, library, playlists, loaded, error,
-    refreshAll, refreshTracks, refreshLibrary, refreshPlaylists,
+    tracks, albums, library, playlists, loaded, error, stats,
+    refreshAll, refreshTracks, refreshLibrary, refreshPlaylists, refreshStats,
     addToLibrary, removeFromLibrary, toggleLike, createPlaylist, addToPlaylist,
-  }), [tracks, albums, library, playlists, loaded, error, refreshAll, refreshTracks, refreshLibrary, refreshPlaylists,
+  }), [tracks, albums, library, playlists, loaded, error, stats, refreshAll, refreshTracks, refreshLibrary, refreshPlaylists, refreshStats,
     addToLibrary, removeFromLibrary, toggleLike, createPlaylist, addToPlaylist]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

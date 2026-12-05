@@ -1,15 +1,17 @@
 /**
- * Home: a session suggestion, the three modes, the albums, the pieces this
- * account made, and the whole library as a list.
+ * Home: one thing to do now (continue what was playing, or start the session
+ * this hour suggests), the record of past sessions, the three modes, the
+ * albums and anything this account made.
  */
-import { Play } from 'lucide-react';
+import { ArrowRight, Play } from 'lucide-react';
 import { useData } from '../data/DataContext';
-import { MoodIcon } from '../theme/MoodIcon';
 import { PRESETS } from '../engine/presets';
-import { Panel, PrimaryButton, SectionTitle, TrackList } from '../ui/primitives';
+import { GhostButton, Panel, PrimaryButton, SectionTitle, TrackList, fmtDuration } from '../ui/primitives';
 import { SERIF } from '../ui/type';
 import { LivingScene, hourNow } from '../scene/LivingScene';
 import { coverBackground } from '../scene/stills';
+import { ModePicker } from '../components/ModePicker';
+import { SessionRecord } from '../components/SessionRecord';
 
 export const SESSION_PRESETS = {
   focus: { sessionLen: 25, breakLen: 5, rounds: 4, mode: 'focus' },
@@ -17,84 +19,81 @@ export const SESSION_PRESETS = {
   sleep: { sessionLen: 45, breakLen: 15, rounds: 1, mode: 'sleep' },
 };
 
-const MOOD_TO_MODE = { energized: 'focus', focused: 'focus', calm: 'relax', stressed: 'relax', neutral: 'focus' };
-const MOOD_LINE = {
-  energized: 'You said you feel energized, so a focus session is suggested.',
-  focused: 'You said you feel focused, so a focus session is suggested.',
-  calm: 'You said you feel calm, so a relax session is suggested.',
-  tired: 'You said you feel tired, so a slower session is suggested.',
-  stressed: 'You said you feel stressed, so a relax session is suggested.',
-  neutral: 'A focus session is suggested; pick another below.',
-};
-
-function suggestedMode(mood, hour) {
-  if (mood === 'tired') return hour >= 20 || hour < 5 ? 'sleep' : 'relax';
-  if (mood && MOOD_TO_MODE[mood]) return MOOD_TO_MODE[mood];
+/** The mode this hour suggests: Focus by day, Relax in the evening, Sleep at night. */
+export function suggestedMode(hour) {
   return hour >= 21 || hour < 5 ? 'sleep' : hour >= 17 ? 'relax' : 'focus';
 }
 
-const MODE_ICON = { focus: 'focused', relax: 'calm', sleep: 'tired' };
-const MODE_TEXT = {
-  focus: 'Steady pieces with an 18 Hz pulse, in 25-minute rounds with short breaks.',
-  relax: 'Slower pieces with a 10 Hz pulse, in two 30-minute rounds.',
-  sleep: 'The quietest pieces with a 2 Hz pulse, in one 45-minute round.',
-};
+const planLine = (cfg) => `${cfg.rounds > 1 ? `${cfg.rounds} × ` : ''}${cfg.sessionLen} min${cfg.rounds > 1 ? ` with ${cfg.breakLen}-min breaks` : ''}`;
 
-export function Home({ theme, user, mood, currentId, playing, onPlay, onAlbumOpen, onSessionStart, onCategory }) {
+export function Home({ theme, user, resume, currentId, playing, onPlay, onResume, onAlbumOpen, onSessionStart, onOpenSessions, onOpenLibrary }) {
   const data = useData();
   const hour = Math.floor(hourNow());
   const greet = hour < 5 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const name = user && !user.isGuest && user.displayName ? `, ${user.displayName}` : '';
-  const pick = suggestedMode(mood, hour);
+  const pick = suggestedMode(hour);
   const cfg = SESSION_PRESETS[pick];
   const p = PRESETS[pick];
-  const library = data.tracks.filter((t) => t.source === 'library');
+  const album = data.albums.find((a) => a.moodCategory === p.name);
+  const albumTracks = album ? data.tracks.filter((t) => t.albumId === album.id) : [];
   const mine = data.tracks.filter((t) => t.source === 'generated');
+  const library = data.tracks.filter((t) => t.source === 'library');
+  const hasRecord = (data.stats?.recentSessions || []).length > 0;
+  const resumable = resume && resume.track && !playing;
 
   return (
     <div className="r-main">
       <LivingScene theme={theme} variant="hero" playing={playing} label="home scene">
         <div className="r-hero-text">
-          <h1 className="r-h1" style={{ fontFamily: SERIF }}>{greet}{name}.</h1>
-          <p className="r-lede">{mood ? MOOD_LINE[mood] : 'Pick a session, an album or a single track.'}</p>
-          <div className="r-hero-suggest">
-            <p className="r-eyebrow" style={{ margin: 0 }}>Suggested session</p>
-            <p className="r-hero-title" style={{ fontFamily: SERIF }}>{p.name}, {cfg.sessionLen} minutes{cfg.rounds > 1 ? ` × ${cfg.rounds}` : ''}</p>
-            <p>{MODE_TEXT[pick]}</p>
-          </div>
-          <PrimaryButton theme={theme} onClick={() => onSessionStart(cfg)}>
-            <Play size={18} aria-hidden="true" /> Set up this session
-          </PrimaryButton>
+          <p className="r-eyebrow r-on-scene">{resumable ? 'Where you left off' : `Suggested for this hour · ${p.name}`}</p>
+          <h1 className="r-h1 r-hero-h1" style={{ fontFamily: SERIF }}>{greet}{name}.</h1>
+          {resumable ? (
+            <>
+              <p className="r-lede r-on-scene">
+                {resume.track.title}, {resume.track.artist}, from {fmtDuration(resume.t) || '0:00'}.
+              </p>
+              <div className="r-hero-actions">
+                <PrimaryButton theme={theme} onClick={onResume}><Play size={18} aria-hidden="true" /> Continue listening</PrimaryButton>
+                <GhostButton theme={theme} className="r-on-scene-btn" onClick={() => onSessionStart(cfg)}>Start a {p.name} session</GhostButton>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="r-lede r-on-scene">{p.name} at {p.rateHz} Hz, {planLine(cfg)}. The water in the scene moves with the pulse once it plays.</p>
+              <div className="r-hero-actions">
+                <PrimaryButton theme={theme} onClick={() => onSessionStart(cfg)}><Play size={18} aria-hidden="true" /> Start a {p.name} session</PrimaryButton>
+                {album && albumTracks.length > 0 && (
+                  <GhostButton theme={theme} className="r-on-scene-btn" onClick={() => onPlay(albumTracks[0], albumTracks)}>Just play {album.title}</GhostButton>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </LivingScene>
 
-      <SectionTitle theme={theme}>Sessions</SectionTitle>
-      <div className="r-modes">
-        {['focus', 'relax', 'sleep'].map((m) => (
-          <button key={m} type="button" className="r-mode" onClick={() => onSessionStart(SESSION_PRESETS[m])}
-            style={{ borderColor: theme.colors.glassBorder, background: theme.colors.glass }}>
-            <MoodIcon themeId={theme.id} mood={MODE_ICON[m]} color={theme.colors.accent} size={30} />
-            <span className="r-mode-text">
-              <span className="r-mode-name" style={{ fontFamily: SERIF }}>{PRESETS[m].name} <span style={{ color: theme.colors.textDim }}>{PRESETS[m].rateHz} Hz</span></span>
-              <span style={{ color: theme.colors.textDim }}>{MODE_TEXT[m]}</span>
-            </span>
-          </button>
-        ))}
-      </div>
+      {hasRecord && (
+        <>
+          <SectionTitle theme={theme} note={<button type="button" className="r-linkbtn r-inline-link" onClick={onOpenSessions}>All sessions <ArrowRight size={14} aria-hidden="true" /></button>}>Your record</SectionTitle>
+          <SessionRecord theme={theme} limit={4} size={104} />
+        </>
+      )}
 
-      <SectionTitle theme={theme} note={`${data.albums.length} albums, ${library.length} pieces`}>Albums</SectionTitle>
+      <SectionTitle theme={theme}>Sessions</SectionTitle>
+      <ModePicker theme={theme} value={pick} onOpen={(m) => onSessionStart(SESSION_PRESETS[m])} />
+
+      <SectionTitle theme={theme} note={`${data.albums.length} albums · ${library.length} pieces`}>Albums</SectionTitle>
       <div className="r-tiles">
+        {data.albums.length === 0 && [0, 1, 2].map((i) => <div key={i} className="r-tile r-tile-ghost" aria-hidden="true" />)}
         {data.albums.map((a) => {
           const secs = data.tracks.filter((t) => t.albumId === a.id).reduce((s, t) => s + (t.durationSeconds || 0), 0);
           return (
-            <button key={a.id} type="button" className="r-tile" onClick={() => onAlbumOpen(a)}
-              style={{ borderColor: theme.colors.glassBorder, borderRadius: theme.cardRadius }}>
+            <button key={a.id} type="button" className="r-tile" onClick={() => onAlbumOpen(a)}>
               <span className="r-tile-art" style={{ background: coverBackground(theme, a.moodCategory, `linear-gradient(135deg, ${a.coverGradient1}, ${a.coverGradient2})`) }}>
-                <span className="r-eyebrow r-tile-tag">{a.moodCategory}</span>
+                <span className="r-tile-tag">{a.moodCategory}</span>
               </span>
-              <span className="r-tile-body" style={{ background: theme.colors.glass }}>
-                <span style={{ fontFamily: SERIF, fontSize: 19 }}>{a.title}</span>
-                <span style={{ color: theme.colors.textDim, fontSize: 13 }}>{a.trackCount} pieces · {Math.round(secs / 60)} min</span>
+              <span className="r-tile-body">
+                <span className="r-tile-title" style={{ fontFamily: SERIF }}>{a.title}</span>
+                <span className="r-tile-meta">{a.trackCount} pieces · {Math.round(secs / 60)} min</span>
               </span>
             </button>
           );
@@ -110,21 +109,10 @@ export function Home({ theme, user, mood, currentId, playing, onPlay, onAlbumOpe
         </>
       )}
 
-      <SectionTitle theme={theme} note={`${library.length} pieces, ${Math.round(library.reduce((s, t) => s + (t.durationSeconds || 0), 0) / 60)} min`}>All music</SectionTitle>
-      <Panel theme={theme} style={{ padding: '4px 12px' }}>
-        <TrackList theme={theme} tracks={library} currentId={currentId} playing={playing} onPlay={onPlay} showMood
-          empty={data.error || 'Loading the library…'} />
-      </Panel>
-
-      <SectionTitle theme={theme}>Browse by mode</SectionTitle>
-      <div className="r-chip-row">
-        {['focus', 'relax', 'sleep'].map((m) => (
-          <button key={m} type="button" className="r-chip" onClick={() => onCategory(m)}
-            style={{ borderColor: theme.colors.glassBorder, background: 'rgba(255,255,255,0.04)', color: theme.colors.text }}>
-            {PRESETS[m].name}
-          </button>
-        ))}
-      </div>
+      <button type="button" className="r-more" onClick={onOpenLibrary}>
+        <span>Every piece, your likes and playlists are in your library</span>
+        <ArrowRight size={18} aria-hidden="true" />
+      </button>
     </div>
   );
 }

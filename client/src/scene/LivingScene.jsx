@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
-import { VERTEX, FRAGMENT } from './shader';
+import { VERTEX, FRAGMENT, FRAGMENT_LOW } from './shader';
 import { lightAt, landFrom } from './sky';
 import { readAudio } from './signals';
 import { useEngine, useControl } from '../audio/EngineContext';
@@ -27,7 +27,10 @@ export function hourNow() {
   return d.getHours() + d.getMinutes() / 60;
 }
 
-const stats = { frameMs: 0, intervalMs: 0, scale: 1, frames: 0, mode: 'idle' };
+const stats = { frameMs: 0, intervalMs: 0, scale: 1, frames: 0, mode: 'idle', quality: 'high' };
+
+// The picture's quality, shared by every scene: high unless ?quality=low, or until frames run long at the lowest resolution.
+let lowQuality = typeof location !== 'undefined' && new URLSearchParams(location.search).get('quality') === 'low';
 if (typeof window !== 'undefined') window.__resonaiteScene = stats;
 
 function compile(gl, type, src) {
@@ -41,13 +44,13 @@ function compile(gl, type, src) {
 function setup(canvas) {
   const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false, powerPreference: 'low-power' });
   if (!gl) return null;
-  return setupOn(gl);
+  return setupOn(gl, lowQuality);
 }
 
-function setupOn(gl) {
+function setupOn(gl, low = false) {
   const prog = gl.createProgram();
   gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERTEX));
-  gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAGMENT));
+  gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, low ? FRAGMENT_LOW : FRAGMENT));
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link');
   gl.useProgram(prog);
@@ -59,7 +62,7 @@ function setupOn(gl) {
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const u = {};
   for (const n of ['uRes', 'uWorld', 'uTop', 'uHorizon', 'uBodyColor', 'uFar', 'uMid', 'uNear', 'uAccent', 'uWater', 'uBody',
-    'uDaylight', 'uSwell', 'uPhase', 'uWind', 'uWindPhase', 'uLight', 'uMist', 'uHorizonY']) u[n] = gl.getUniformLocation(prog, n);
+    'uDaylight', 'uWarmth', 'uGlow', 'uSwell', 'uPhase', 'uWind', 'uWindPhase', 'uLight', 'uMist', 'uHorizonY']) u[n] = gl.getUniformLocation(prog, n);
   return { gl, u };
 }
 
@@ -72,6 +75,8 @@ function paint(gl, u, w, h, p) {
   gl.uniform3fv(u.uBodyColor, p.sky.bodyColor);
   gl.uniform2fv(u.uBody, p.sky.body);
   gl.uniform1f(u.uDaylight, p.sky.daylight);
+  gl.uniform1f(u.uWarmth, p.sky.warmth);
+  gl.uniform3fv(u.uGlow, p.sky.glow);
   gl.uniform3fv(u.uFar, p.land.far);
   gl.uniform3fv(u.uMid, p.land.mid);
   gl.uniform3fv(u.uNear, p.land.near);
@@ -92,7 +97,7 @@ let stillCtx;
 const stillCache = new Map();
 /** A still of a world at an hour and mode, as an image URL; '' without WebGL. */
 export function paintStill(theme, { mode = 'focus', hour = 9, width = 320, height = 200, horizon = 0.38 } = {}) {
-  const key = `${theme.id}|${mode}|${hour}|${width}x${height}|${horizon}`;
+  const key = `${theme.id}|${mode}|${hour}|${width}x${height}|${horizon}|2`;
   if (stillCache.has(key)) return stillCache.get(key);
   let url = '';
   try {
@@ -107,7 +112,8 @@ export function paintStill(theme, { mode = 'focus', hour = 9, width = 320, heigh
       c.height = height;
       gl.viewport(0, 0, width, height);
       paint(gl, u, width, height, {
-        world: WORLD[theme.id] ?? 0, sky: lightAt(hour, mode), land: landFrom(theme.colors),
+        world: WORLD[theme.id] ?? 0,
+    themeId: theme.id, sky: lightAt(hour, mode, theme.id), land: landFrom(theme.colors),
         swell: 0, phase: 0, wind: 0.3, windPhase: 0, light: 0.2, mist: 0, horizon,
       });
       url = c.toDataURL('image/webp', 0.85);
@@ -151,6 +157,7 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
   const x = signal.sourceId === 'manual' ? signal.manual[mode] : signal.metrics?.[spec.metric];
   live.current = {
     world: WORLD[theme.id] ?? 0,
+    themeId: theme.id,
     land: landFrom(theme.colors),
     mode,
     playing,
@@ -160,7 +167,7 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
     mist: signal.quality !== 'good' || ['lost', 'reconnecting', 'failed'].includes(signal.headset?.stage) ? 1 : 0,
     moving: !reduced && !still,
   };
-  const light = lightAt(hourNow(), mode);
+  const light = lightAt(hourNow(), mode, theme.id);
 
   useEffect(() => {
     // A fresh canvas per mount, so a lost context from an earlier mount is never reused.
@@ -171,10 +178,12 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
     let ctx;
     try { ctx = setup(canvas); } catch { ctx = null; }
     if (!ctx) { canvas.remove(); setFailed(true); return undefined; }
-    const { gl, u } = ctx;
+    const { gl } = ctx;
+    let { u } = ctx;
+    let lowHere = lowQuality;
     const buf = new Float32Array(4096);
     const lvl = new Float32Array(1024);
-    const s = { swell: 0, phase: 0, windPhase: 0, light: 0, mist: 0, last: performance.now(), visible: true, scale: 0.8, slow: 0, sky: lightAt(hourNow(), live.current.mode), skyAt: -Infinity };
+    const s = { swell: 0, phase: 0, windPhase: 0, light: 0, mist: 0, last: performance.now(), visible: true, scale: 0.8, slow: 0, sky: lightAt(hourNow(), live.current.mode, live.current.themeId), skyAt: -Infinity };
     let raf = 0;
     let drawnStill = '';
 
@@ -212,7 +221,7 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
         s.swell = 0;
       }
       if (now - s.skyAt > 10000 || !L.moving) {
-        s.sky = lightAt(hourNow(), L.mode);
+        s.sky = lightAt(hourNow(), L.mode, L.themeId);
         s.skyAt = now;
       }
 
@@ -239,9 +248,15 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
       if (L.moving) {
         if (interval > 45) s.slow += 1; else s.slow = Math.max(0, s.slow - 0.25);
         if (s.slow > 20 && s.scale > 0.45) { s.scale = Math.max(0.45, s.scale - 0.15); s.slow = 0; }
+        else if (s.slow > 20 && !lowHere) {
+          // Still slow at the lowest resolution: switch this and every later scene to the simpler picture.
+          try { u = setupOn(gl, true).u; lowHere = true; lowQuality = true; } catch { /* keep the full picture */ }
+          s.slow = 0;
+        }
         else if (s.slow === 0 && interval < 36 && s.scale < 0.8 && stats.frames % 300 === 0) s.scale = Math.min(0.8, s.scale + 0.05);
       }
       stats.scale = s.scale;
+      stats.quality = lowHere ? 'low' : 'high';
       stats.swell = s.swell;
       stats.light = s.light;
       stats.pulseHz = L.pulseHz;

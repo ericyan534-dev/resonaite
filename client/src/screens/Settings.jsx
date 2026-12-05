@@ -4,13 +4,15 @@
  * works (what the engine and the control law do, in the code's own terms).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, ChevronRight, LogOut, Radio, SlidersHorizontal, User } from 'lucide-react';
+import { BookOpen, ChevronRight, LogOut, SlidersHorizontal, User } from 'lucide-react';
+import { useSignal } from '../signal/SignalContext';
+import { useEngine } from '../audio/EngineContext';
+import { SessionRecord } from '../components/SessionRecord';
 import { apiJson, TOKEN_KEY } from '../api';
 import { useData } from '../data/DataContext';
 import { THEMES } from '../theme/themes';
 import { MODE_IDS, PRESETS } from '../engine/presets';
 import { BackLink, GhostButton, Panel, PageTitle, PrimaryButton, SectionTitle } from '../ui/primitives';
-import { MOOD_LABEL } from './Mood';
 import { SERIF } from '../ui/type';
 import { coverBackground, THEME_HOUR } from '../scene/stills';
 
@@ -21,8 +23,8 @@ function NavRow({ theme, icon: Icon, title, note, onClick }) {
     <button type="button" className="r-navrow" onClick={onClick} style={{ borderColor: theme.colors.glassBorder }}>
       <Icon size={18} color={theme.colors.accent} aria-hidden="true" />
       <span className="r-row-text">
-        <span style={{ fontFamily: SERIF, fontSize: 17 }}>{title}</span>
-        <span style={{ color: theme.colors.textDim, fontSize: 13 }}>{note}</span>
+        <span className="r-navrow-title" style={{ fontFamily: SERIF }}>{title}</span>
+        <span className="r-navrow-note">{note}</span>
       </span>
       <ChevronRight size={16} color={theme.colors.textDim} aria-hidden="true" />
     </button>
@@ -36,16 +38,14 @@ function signOut() {
 
 function Account({ theme, user, onUserUpdate, onBack }) {
   const data = useData();
-  const [stats, setStats] = useState(null);
+  const stats = data.stats;
   const [name, setName] = useState(user.displayName || '');
   const [msg, setMsg] = useState({});
   const [claim, setClaim] = useState({ email: '', password: '' });
   const [pw, setPw] = useState({ current: '', next: '' });
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  useEffect(() => {
-    apiJson('/api/sessions/stats').then(setStats).catch((e) => setMsg({ stats: e.message }));
-  }, []);
+  useEffect(() => { void data.refreshStats(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveName = async (e) => {
     e.preventDefault();
@@ -109,22 +109,12 @@ function Account({ theme, user, onUserUpdate, onBack }) {
           ['Tracks saved', stats ? stats.libraryCount : '…'],
           ['Pieces made', stats ? stats.generatedCount : '…'],
         ].map(([k, v]) => (
-          <div key={k} style={{ borderColor: theme.colors.glassBorder }}><dt style={{ color: theme.colors.textDim }}>{k}</dt><dd style={{ fontFamily: SERIF }}>{v}</dd></div>
+          <div key={k}><dt>{k}</dt><dd style={{ fontFamily: SERIF }}>{v}</dd></div>
         ))}
       </dl>
-      {stats?.recentSessions?.length > 0 && (
-        <ul className="r-list" style={{ marginTop: 12 }}>
-          {stats.recentSessions.map((s) => (
-            <li key={s.id} className="r-hist" style={{ borderColor: theme.colors.glassBorder }}>
-              <span>{PRESETS[s.presetName]?.name || 'Session'}, {fmtMinutes(s.durationSeconds)}{s.roundsCompleted ? `, ${s.roundsCompleted} ${s.roundsCompleted === 1 ? 'round' : 'rounds'}` : ''}</span>
-              <span style={{ color: theme.colors.textDim }}>
-                {new Date(s.startedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
-                {s.moodBefore || s.moodAfter ? ` · felt ${MOOD_LABEL[s.moodBefore]?.toLowerCase() || '—'} before, ${MOOD_LABEL[s.moodAfter]?.toLowerCase() || '—'} after` : ''}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div style={{ marginTop: 18 }}>
+        <SessionRecord theme={theme} size={104} empty="No finished sessions yet. Each one you finish appears here as its rings." />
+      </div>
 
       {!user.isGuest && (
         <>
@@ -209,6 +199,10 @@ function HowItWorks({ theme, onBack }) {
         is delayed by under a millisecond to widen it, and quiet pink or brown noise follows the music’s level.
       </p>
       <p>
+        Outside a session the engine follows the music: a piece from the Relax album plays through Relax, and the modulation
+        panel can change the mode at any time. A session uses the mode you chose for it.
+      </p>
+      <p>
         Bypass plays the original. ×4 makes the swing four times deeper and raises the bed to carry it. The modulation panel shows
         the gain the engine applies and the pulse measured in the sound: the band’s envelope after the engine divided by the
         envelope before it, so the music’s own movement cancels.
@@ -271,47 +265,85 @@ function HowItWorks({ theme, onBack }) {
   );
 }
 
-export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, notify, onNotify, onConnectHeadset }) {
+export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, notify, onNotify, onConnectHeadset, onOpenSignal }) {
   const [sub, setSub] = useState('main');
+  const signal = useSignal();
+  const engine = useEngine();
   if (sub === 'account') return <Account theme={theme} user={user} onUserUpdate={onUserUpdate} onBack={() => setSub('main')} />;
   if (sub === 'about') return <About theme={theme} onBack={() => setSub('main')} />;
   if (sub === 'how') return <HowItWorks theme={theme} onBack={() => setSub('main')} />;
+  const keptUntil = user.createdAt ? new Date(Date.parse(user.createdAt) + 30 * 86400000).toLocaleDateString([], { dateStyle: 'long' }) : null;
 
   return (
     <div className="r-main r-narrow">
-      <PageTitle theme={theme} title="Settings" />
-      <SectionTitle theme={theme}>Theme</SectionTitle>
-      <div className="r-themes" role="radiogroup" aria-label="Theme">
+      <PageTitle theme={theme} title="Settings">How Resonaite looks, what steers the engine, and your account.</PageTitle>
+
+      <Panel theme={theme} className="r-account-card">
+        <User size={22} aria-hidden="true" />
+        <div className="r-account-text">
+          <p className="r-account-name" style={{ fontFamily: SERIF }}>{user.isGuest ? 'Guest account' : user.displayName || user.email}</p>
+          <p className="r-note">{user.isGuest ? `Kept on this server until ${keptUntil}. Save it with an email to keep it for good and sign in elsewhere.` : user.email}</p>
+        </div>
+        {user.isGuest
+          ? <PrimaryButton theme={theme} onClick={() => setSub('account')}>Save with an email</PrimaryButton>
+          : <GhostButton theme={theme} onClick={() => setSub('account')}>Manage</GhostButton>}
+      </Panel>
+
+      <SectionTitle theme={theme}>World</SectionTitle>
+      <p className="r-note r-section-note">Each world is a place with its own light. Its sky follows the clock on this device, so it changes through the day.</p>
+      <div className="r-themes" role="radiogroup" aria-label="World">
         {Object.values(THEMES).map((t) => (
-          <button key={t.id} type="button" role="radio" aria-checked={t.id === themeKey} className="r-theme" onClick={() => onThemeChange(t.id)}
-            style={{ borderColor: t.id === themeKey ? t.colors.accent : t.colors.glassBorder, borderRadius: t.cardRadius }}>
-            <span className="r-theme-art" style={{ background: coverBackground(t, 'focus', `linear-gradient(${t.gradientAngle}deg, ${t.colors.bg1}, ${t.colors.bg3}, ${t.colors.bg4})`, { width: 320, height: 140 }, THEME_HOUR[t.id]) }} />
-            <span className="r-theme-body" style={{ background: t.colors.bg2, color: t.colors.text }}>
-              <span style={{ fontFamily: SERIF, fontSize: 16 }}>{t.name}</span>
-              <span style={{ color: t.colors.textDim, fontSize: 13 }}>{t.description}</span>
+          <button key={t.id} type="button" role="radio" aria-checked={t.id === themeKey} className="r-theme" onClick={() => onThemeChange(t.id)}>
+            <span className="r-theme-art" style={{ background: coverBackground(t, 'focus', t.colors.bg3, { width: 320, height: 160 }, THEME_HOUR[t.id]) }} />
+            <span className="r-theme-body">
+              <span className="r-theme-name" style={{ fontFamily: SERIF }}>{t.name}</span>
+              <span className="r-theme-desc">{t.description}</span>
             </span>
           </button>
         ))}
       </div>
 
-      <SectionTitle theme={theme}>Sessions</SectionTitle>
-      <div className="r-switch-row">
-        <span>
-          <span className="r-switch-label">Notify me when a break or session ends</span>
-          <span className="r-note">Shown only while this tab is in the background. Your browser asks for permission once.</span>
-        </span>
-        <button type="button" role="switch" aria-checked={notify} aria-label="Notify me when a break or session ends" className="r-switch" onClick={onNotify}
-          style={{ background: notify ? theme.colors.accent : theme.colors.glassBorder }}>
-          <span className="r-switch-knob" />
-        </button>
+      <SectionTitle theme={theme}>Listening</SectionTitle>
+      <div className="r-setlist">
+        <div className="r-setrow">
+          <span>
+            <span className="r-switch-label">Signal: {signal.label}</span>
+            <span className="r-note">What sets the depth of the pulse. The recording plays by default; a headset, the simulation or a dial can take over.</span>
+          </span>
+          <GhostButton theme={theme} onClick={onOpenSignal}>Change</GhostButton>
+        </div>
+        <div className="r-setrow">
+          <span>
+            <span className="r-switch-label">Headset</span>
+            <span className="r-note">{signal.headsetAvailable ? 'A NeuroSky MindWave, paired in four short steps.' : 'This browser cannot reach a headset (Chrome or Edge on a computer can). A simulated one works here.'}</span>
+          </span>
+          <GhostButton theme={theme} onClick={onConnectHeadset}>{signal.sourceId.startsWith('headset') ? 'Connection' : 'Connect'}</GhostButton>
+        </div>
+        <div className="r-setrow">
+          <span>
+            <span className="r-switch-label">Let the signal set the depth</span>
+            <span className="r-note">Off, every mode plays at its fixed depth whatever the signal says.</span>
+          </span>
+          <button type="button" role="switch" aria-checked={engine.adaptive} aria-label="Let the signal set the depth" className="r-switch" onClick={() => engine.setAdaptive(!engine.adaptive)}
+            style={{ background: engine.adaptive ? theme.colors.accent : theme.colors.glassBorder }}>
+            <span className="r-switch-knob" />
+          </button>
+        </div>
+        <div className="r-setrow">
+          <span>
+            <span className="r-switch-label">Tell me when a break or session ends</span>
+            <span className="r-note">A notification, only while this tab is in the background. The browser asks once.</span>
+          </span>
+          <button type="button" role="switch" aria-checked={notify} aria-label="Tell me when a break or session ends" className="r-switch" onClick={onNotify}
+            style={{ background: notify ? theme.colors.accent : theme.colors.glassBorder }}>
+            <span className="r-switch-knob" />
+          </button>
+        </div>
       </div>
 
-      <SectionTitle theme={theme}>More</SectionTitle>
+      <SectionTitle theme={theme}>Learn more</SectionTitle>
       <div className="r-navrows">
-        <NavRow theme={theme} icon={User} title={user.isGuest ? 'Guest account' : user.displayName || 'Account'}
-          note={user.isGuest ? 'Save it with an email, see your listening' : 'Name, password, your listening'} onClick={() => setSub('account')} />
-        <NavRow theme={theme} icon={Radio} title="Headset" note="Connect a NeuroSky MindWave, or try a simulated one" onClick={onConnectHeadset} />
-        <NavRow theme={theme} icon={SlidersHorizontal} title="How it works" note="The engine, the control law and the signal sources" onClick={() => setSub('how')} />
+        <NavRow theme={theme} icon={SlidersHorizontal} title="How it works" note="The engine, the control law, the signal and what moves the scenes" onClick={() => setSub('how')} />
         <NavRow theme={theme} icon={BookOpen} title="About and music credits" note="What Resonaite is, and the fifteen pieces it plays" onClick={() => setSub('about')} />
       </div>
     </div>

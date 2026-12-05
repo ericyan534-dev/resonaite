@@ -9,7 +9,7 @@ import { THEMES } from './theme/themes';
 import { SignalProvider } from './signal/SignalContext';
 import { EngineProvider, useEngine } from './audio/EngineContext';
 import { DataProvider, useData } from './data/DataContext';
-import { BgArt } from './components/Nature';
+import { WorldBackdrop, useSky } from './scene/WorldBackdrop';
 import { Mark } from './components/Mark';
 import { Dock } from './components/Dock';
 import { PlayerBar } from './components/PlayerBar';
@@ -18,12 +18,12 @@ import { SignalSheet } from './components/SignalSheet';
 import { HeadsetFlow } from './components/HeadsetFlow';
 import { paletteFor, setPalette } from './components/ModulationDisplay';
 import { Entry } from './screens/Entry';
-import { Mood } from './screens/Mood';
-import { Home, SESSION_PRESETS } from './screens/Home';
+import { Home, suggestedMode } from './screens/Home';
+import { hourNow } from './scene/LivingScene';
 import { Session } from './screens/Session';
 import { Generate } from './screens/Generate';
 import { Library } from './screens/Library';
-import { AlbumPage, PlaylistPage, ModePage } from './screens/Collections';
+import { AlbumPage, PlaylistPage } from './screens/Collections';
 import { Settings } from './screens/Settings';
 
 const SPEEDS = [0.75, 1, 1.25, 1.5];
@@ -36,12 +36,11 @@ function Shell() {
   const theme = THEMES[themeKey] || THEMES.forest;
   const [screen, setScreen] = useState(localStorage.getItem(TOKEN_KEY) ? 'loading' : 'entry');
   const [user, setUser] = useState(null);
-  const [welcomeBack, setWelcomeBack] = useState(false);
-  const [mood, setMood] = useState(null);
+  const [autoplay, setAutoplay] = useState(false);
+  const [resumeTick, setResumeTick] = useState(0);
   const [page, setPage] = useState('home');
   const [album, setAlbum] = useState(null);
   const [playlist, setPlaylist] = useState(null);
-  const [category, setCategory] = useState('focus');
   const [sessionConfig, setSessionConfig] = useState(null);
   const [sessionActive, setSessionActive] = useState(false);
   const sessionControls = useRef(null);
@@ -65,6 +64,7 @@ function Shell() {
   const appRef = useRef(null);
 
   useEffect(() => { setPalette(paletteFor(theme)); }, [theme]);
+  const sky = useSky(theme);
   useEffect(() => { engine.registerElement(audioRef.current); }, [engine]);
   useEffect(() => { audioRef.current.playbackRate = speed; }, [speed]);
 
@@ -99,12 +99,15 @@ function Shell() {
     if (!current || current.id !== track.id) {
       a.src = track.streamUrl;
       setCurrent(track);
+      // Library pieces belong to a mode; the engine follows the music into it.
+      const m = track.moodCategory?.toLowerCase();
+      if (['focus', 'relax', 'sleep'].includes(m) && engine.mode !== m) engine.setMode(m);
     }
     try {
       await engine.ensureAudio();
       await a.play();
     } catch (e) {
-      setPlayError(e.name === 'NotAllowedError' ? 'The browser blocked sound. Press play again to allow it.' : `“${track.title}” could not play: ${e.message}`);
+      setPlayError(e.name === 'NotAllowedError' ? 'The browser held the sound back until you press play. Press play once more.' : `“${track.title}” could not play. The connection may have dropped; try again.`);
     }
   }, [engine, current, sessionActive]);
 
@@ -132,7 +135,7 @@ function Shell() {
     const on = () => setPlaying(true);
     const off = () => setPlaying(false);
     const ended = () => { if (playMode === 'loop') { a.currentTime = 0; void a.play(); } else stepTrack(1); };
-    const failed = () => { if (a.src) setPlayError('This track could not be loaded. Try the next one.'); };
+    const failed = () => { if (a.src) setPlayError('This piece could not be loaded. The connection may have dropped; try again, or move on to the next piece.'); };
     a.addEventListener('play', on);
     a.addEventListener('pause', off);
     a.addEventListener('ended', ended);
@@ -142,6 +145,52 @@ function Shell() {
       a.removeEventListener('ended', ended); a.removeEventListener('error', failed);
     };
   }, [playMode, stepTrack]);
+
+  // Where you left off: the track and position, saved every few seconds while it plays.
+  const resumeKey = user ? `resonaite_resume_${user.id}` : null;
+  useEffect(() => {
+    if (!resumeKey) return undefined;
+    const a = audioRef.current;
+    let last = 0;
+    const save = () => {
+      if (!current || !Number.isFinite(a.currentTime)) return;
+      const nearEnd = a.duration && a.currentTime > a.duration - 5;
+      localStorage.setItem(resumeKey, JSON.stringify({ trackId: current.id, t: nearEnd ? 0 : Math.floor(a.currentTime) }));
+    };
+    const tick = () => { if (performance.now() - last > 4000) { last = performance.now(); save(); } };
+    const paused = () => { save(); setResumeTick((n) => n + 1); };
+    a.addEventListener('timeupdate', tick);
+    a.addEventListener('pause', paused);
+    return () => { a.removeEventListener('timeupdate', tick); a.removeEventListener('pause', paused); };
+  }, [resumeKey, current]);
+  const resume = (() => {
+    void resumeTick;
+    if (!resumeKey) return null;
+    try {
+      const r = JSON.parse(localStorage.getItem(resumeKey) || 'null');
+      const track = r && data.tracks.find((t) => t.id === r.trackId);
+      return track ? { track, t: r.t || 0 } : null;
+    } catch { return null; }
+  })();
+  const resumePlay = useCallback(async () => {
+    if (!resume) return;
+    const a = audioRef.current;
+    const seek = () => { a.currentTime = resume.t; a.removeEventListener('loadedmetadata', seek); };
+    if (!current || current.id !== resume.track.id) a.addEventListener('loadedmetadata', seek);
+    else a.currentTime = resume.t;
+    await playTrack(resume.track, data.tracks.filter((t) => t.albumId === resume.track.albumId));
+  }, [resume, current, playTrack, data.tracks]);
+
+  // First visit: the click on Start listening also starts the album this hour suggests.
+  useEffect(() => {
+    if (!autoplay || !data.tracks.length || !data.albums.length) return;
+    setAutoplay(false);
+    const mode = suggestedMode(Math.floor(hourNow()));
+    const name = mode[0].toUpperCase() + mode.slice(1);
+    const album = data.albums.find((a) => a.moodCategory === name);
+    const tracks = data.tracks.filter((t) => (album ? t.albumId === album.id : t.source === 'library'));
+    void playTrack(tracks[0], tracks);
+  }, [autoplay, data.tracks, data.albums, playTrack]);
 
   // A piece that finishes while its page is open needs no notice.
   const setGen = useCallback((state) => setGenState(state === 'done' && pageRef.current === 'generate' ? 'idle' : state), []);
@@ -158,16 +207,12 @@ function Shell() {
   const openPlaylist = (p) => { setPlaylist(p); go('playlist'); };
   const startSession = (cfg) => { setSessionConfig({ ...cfg }); go('session'); };
 
-  const onEnter = (u, { fresh, guest }) => {
+  const onEnter = (u, { autoplay: auto }) => {
     setUser(u);
-    setWelcomeBack(!fresh);
-    setScreen(guest ? 'app' : 'mood');
-    void data.refreshAll();
-  };
-  const onMood = async (m) => {
-    setMood(m);
+    if (u.theme && THEMES[u.theme]) setThemeKey(u.theme);
     setScreen('app');
-    try { await api('/api/users/me', { method: 'PATCH', body: JSON.stringify({ mood: m }) }); } catch { /* the greeting still uses it */ }
+    if (auto) setAutoplay(true);
+    void data.refreshAll();
   };
   const changeTheme = async (id) => {
     setThemeKey(id);
@@ -219,17 +264,16 @@ function Shell() {
     '--glass-border': theme.colors.glassBorder,
     '--bg1': theme.colors.bg1,
     '--bg2': theme.colors.bg2,
-    background: `linear-gradient(${theme.gradientAngle}deg, ${theme.colors.bg1} 0%, ${theme.colors.bg2} 30%, ${theme.colors.bg3} 70%, ${theme.colors.bg4} 100%)`,
+    ...sky,
   };
 
   const listProps = { currentId: current?.id, playing, onPlay: (t, l) => playTrack(t, l) };
 
   return (
     <div ref={appRef} className="r-app" style={cssVars}>
-      <BgArt theme={theme} />
+      <WorldBackdrop theme={theme} />
       {screen === 'loading' && <p className="r-entry" style={{ color: theme.colors.textDim }}>Opening…</p>}
-      {screen === 'entry' && <Entry theme={theme} onEnter={onEnter} />}
-      {screen === 'mood' && <Mood theme={theme} welcomeBack={welcomeBack} onSelect={onMood} onSkip={() => setScreen('app')} />}
+      {screen === 'entry' && <Entry theme={theme} onEnter={onEnter} onUnlockAudio={() => { void engine.ensureAudio().catch(() => {}); }} />}
 
       {screen === 'app' && user && (
         <>
@@ -254,13 +298,24 @@ function Shell() {
                 <a className="r-byline" href="https://liqianyan.com">by Liqian (Eric) Yan · liqianyan.com</a>
               </div>
             </header>
-            {playError && <div className="r-main"><p className="r-error" role="alert">{playError}</p></div>}
+            {playError && (
+              <div className="r-main">
+                <div className="r-notice" role="alert">
+                  <p>{playError}</p>
+                  {current && !sessionActive && (
+                    <span className="r-notice-actions">
+                      <button type="button" className="r-pill" onClick={() => { setPlayError(''); void playTrack(current); }}>Try again</button>
+                      <button type="button" className="r-pill" onClick={() => { setPlayError(''); stepTrack(1); }}>Play the next piece</button>
+                    </span>
+                  )}
+                  <button type="button" className="r-icon-btn" aria-label="Dismiss" onClick={() => setPlayError('')}>×</button>
+                </div>
+              </div>
+            )}
             {data.error && <div className="r-main"><p className="r-error" role="alert">{data.error}</p></div>}
             <main id="content" tabIndex={-1}>
-              {page === 'home' && <Home theme={theme} user={user} mood={mood} {...listProps} onAlbumOpen={openAlbum} onSessionStart={startSession}
-                onCategory={(m) => { setCategory(m); go('category'); }} />}
-              {page === 'category' && <ModePage theme={theme} mode={category} onBack={() => go('home')} {...listProps}
-                onAlbumOpen={openAlbum} onSessionStart={startSession} sessionConfig={SESSION_PRESETS[category]} />}
+              {page === 'home' && <Home theme={theme} user={user} resume={resume} onResume={resumePlay} {...listProps} onAlbumOpen={openAlbum} onSessionStart={startSession}
+                onOpenSessions={() => go('session')} onOpenLibrary={() => go('library')} />}
               <div hidden={page !== 'session'}>
                 <Session theme={theme} initialConfig={sessionConfig} notify={notify} onActiveChange={setSessionActive} onConnectHeadset={openHeadset}
                   onPausedMain={() => audioRef.current.pause()} registerSessionControls={(c) => { sessionControls.current = c; }} />
@@ -271,10 +326,10 @@ function Shell() {
                 </div>
               )}
               {page === 'library' && <Library theme={theme} {...listProps} onAlbumOpen={openAlbum} onPlaylistOpen={openPlaylist} onCreate={() => go('generate')} />}
-              {page === 'album' && album && <AlbumPage theme={theme} album={album} onBack={() => go('library')} {...listProps} />}
+              {page === 'album' && album && <AlbumPage theme={theme} album={album} onBack={() => go('library')} {...listProps} onSessionStart={startSession} />}
               {page === 'playlist' && playlist && <PlaylistPage theme={theme} playlist={playlist} onBack={() => go('library')} {...listProps} />}
               {page === 'settings' && <Settings theme={theme} themeKey={themeKey} onThemeChange={changeTheme} user={user}
-                onUserUpdate={setUser} notify={notify} onNotify={toggleNotify} onConnectHeadset={openHeadset} />}
+                onUserUpdate={setUser} notify={notify} onNotify={toggleNotify} onConnectHeadset={openHeadset} onOpenSignal={() => setSignalOpen(true)} />}
             </main>
           </div>
 

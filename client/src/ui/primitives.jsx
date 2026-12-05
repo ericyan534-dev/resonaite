@@ -26,18 +26,18 @@ export function Panel({ theme, children, style, className = '', as: Tag = 'div',
   );
 }
 
-export function PrimaryButton({ theme, children, style, ...rest }) {
+export function PrimaryButton({ theme, children, style, className = '', ...rest }) {
   return (
-    <button type="button" className="r-btn r-btn-primary" style={{ background: theme.colors.accent, color: theme.colors.bg1, ...style }} {...rest}>
+    <button type="button" className={`r-btn r-btn-primary ${className}`} style={{ background: theme.colors.accent, color: theme.colors.bg1, ...style }} {...rest}>
       {children}
     </button>
   );
 }
 
-export function GhostButton({ theme, children, style, tone, ...rest }) {
+export function GhostButton({ theme, children, style, tone, className = '', ...rest }) {
   const danger = tone === 'danger';
   return (
-    <button type="button" className="r-btn r-btn-ghost"
+    <button type="button" className={`r-btn r-btn-ghost ${className}`}
       style={{ borderColor: danger ? 'rgba(255,150,140,0.45)' : theme.colors.glassBorder, color: danger ? '#ffb4a8' : theme.colors.text, ...style }} {...rest}>
       {children}
     </button>
