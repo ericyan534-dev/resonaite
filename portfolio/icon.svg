@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Resonaite</title>
+  <rect width="512" height="512" rx="96" fill="#E9E6DD"/>
+  <g transform="translate(256 262) scale(3.3) translate(-72 -68)">
+    <g transform="translate(0 20)">
+      <path d="M60 70Q20 40 40 15Q55-5 75 10Q95 25 85 50Q100 30 110 45Q125 65 100 85Q85 100 65 95Q45 100 35 85Z" fill="#2D6A4F"/>
+      <path d="M50 55Q60 45 70 55Q80 65 90 55" stroke="#B7E4C7" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M45 70Q58 56 70 70Q82 84 95 70" stroke="#B7E4C7" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <path d="M50 85Q60 75 70 85Q80 95 90 85" stroke="#B7E4C7" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </g>
+    <circle cx="70" cy="90" r="4" fill="#B7E4C7"/>
+  </g>
+</svg>

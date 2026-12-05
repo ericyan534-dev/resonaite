@@ -1,0 +1,18 @@
+// Resonaite at resonaite.liqianyan.com. Every path is a free static asset
+// except /audio/*, which runs src/index.ts to answer byte-range requests.
+// Build the page first (see README), then from this folder: npx wrangler deploy
+{
+  "name": "resonaite",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "resonaite.liqianyan.com", "custom_domain": true }],
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } },
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+    "run_worker_first": ["/audio/*"]
+  }
+}

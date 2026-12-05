@@ -66,10 +66,10 @@ def main():
 
         # Run processing
         result = pipeline.run(
-            input_path=args.input,
+            input_audio=args.input,
             protocol=protocol,
             output_dir=args.output_dir,
-            skip_viz=True
+            skip_analysis=True
         )
 
         elapsed = time.time() - start_time
@@ -79,7 +79,7 @@ def main():
         if isinstance(result, dict):
             if 'metrics' in result:
                 metrics = result['metrics']
-            output_path = result.get('output_path', '')
+            output_path = os.path.join(result.get('output_dir', args.output_dir), 'modulated_final.wav')
         else:
             # Fallback: look for output file
             output_files = [f for f in os.listdir(args.output_dir)

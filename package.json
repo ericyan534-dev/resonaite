@@ -2,8 +2,11 @@
   "name": "resonaite",
   "version": "1.0.0",
   "private": true,
-  "description": "AI-driven sound therapy platform with CIM modulation",
-  "workspaces": ["client", "server"],
+  "description": "Adaptive amplitude modulation for music, driven by EEG band power or a stand-in signal",
+  "workspaces": [
+    "client",
+    "server"
+  ],
   "scripts": {
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
     "dev:client": "npm run dev --workspace=client",
@@ -11,10 +14,11 @@
     "build": "npm run build --workspace=client",
     "start": "npm run start --workspace=server",
     "seed": "npm run seed --workspace=server",
-    "init-db": "npm run init-db --workspace=server",
     "gcs:upload": "npm run gcs:upload --workspace=server",
     "gcs:upload:dry": "npm run gcs:upload:dry --workspace=server",
-    "gcs:list": "npm run gcs:list --workspace=server"
+    "gcs:list": "npm run gcs:list --workspace=server",
+    "dev:web": "npm run dev --prefix web",
+    "build:web": "npm run build --prefix web"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

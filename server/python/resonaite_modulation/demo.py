@@ -20,7 +20,7 @@ Usage Examples
     python -m resonaite_modulation --protocol my_protocol.json --input my_track.wav
 
 # Override noise to brown (user preference):
-    python -m resonaite_modulation --preset focus_adhd_pink --noise-type brown
+    python -m resonaite_modulation --preset focus_pink --noise-type brown
 """
 
 import argparse
@@ -41,9 +41,9 @@ def build_parser() -> argparse.ArgumentParser:
 Examples:
   %(prog)s --all-presets                          Run all presets on synthetic audio
   %(prog)s --preset focus_beta_18hz               Run focus preset on synthetic audio
-  %(prog)s --preset focus_adhd_pink -i track.wav  Run ADHD preset on your file
+  %(prog)s --preset focus_pink -i track.wav  Run the pink-noise focus preset on your file
   %(prog)s --preset focus_beta_18hz --am-rate 20  Override AM rate to 20 Hz
-  %(prog)s --preset focus_adhd_pink --noise-type brown  Use brown noise (user pref)
+  %(prog)s --preset focus_pink --noise-type brown  Use brown noise (user pref)
   %(prog)s --list-presets                          Show available presets
   %(prog)s --export-presets ./my_presets            Export all preset JSONs
         """,

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Resonaite: music that pulses with a brain signal</title>
+  <meta name="description" content="Resonaite pulses the middle frequencies of music 2 to 18 times a second, and a brain signal sets how deep the pulse goes. It runs in the browser with a recorded session, a simulation, a dial or a MindWave headset.">
+  <meta name="theme-color" content="#E9E6DD">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/tracks.json" as="fetch" crossorigin>
+</head>
+<body>
+  <a class="skip" href="#instrument">Skip to the instrument</a>
+  <header class="masthead">
+    <a class="brand" href="/" aria-label="Resonaite, home">
+      <img src="/mark.svg" alt="" width="32" height="32">
+      <span>Resonaite</span>
+    </a>
+    <a class="byline" href="https://liqianyan.com">by Liqian (Eric) Yan · liqianyan.com</a>
+  </header>
+
+  <main>
+    <section class="stage" aria-labelledby="lede">
+      <div class="intro">
+        <h1 id="lede">Resonaite pulses the middle frequencies of a piece of music 2&nbsp;to&nbsp;18 times a second, and a brain signal sets how deep the pulse goes.</h1>
+        <p class="sub">Here the signal comes from a recorded session, a simulation running in this page, or a dial you turn yourself. A NeuroSky MindWave headset also works, in Chrome and Edge on a computer.</p>
+        <div class="start-row">
+          <button class="start" id="start" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            <span>Start listening</span>
+          </button>
+          <p class="start-note" id="start-note">Bypass plays the original music. ×4 makes the pulse four times deeper, so you can hear what it does.</p>
+        </div>
+        <p class="error" id="error" role="alert" hidden></p>
+      </div>
+
+      <div class="instrument" id="instrument" aria-label="Instrument">
+        <div class="screen">
+          <div class="source-line" aria-live="polite">
+            <span class="led" id="source-led" aria-hidden="true"></span>
+            <span class="k">Source</span>
+            <strong id="source-label">Simulated session, recorded</strong>
+            <span class="source-meta" id="source-meta"></span>
+          </div>
+
+          <div class="cells">
+            <section class="cell cell-gain" aria-labelledby="h-gain">
+              <header><h2 id="h-gain">Band gain applied</h2><p class="read" id="r-gain">waiting for sound</p></header>
+              <canvas id="c-gain" aria-hidden="true"></canvas>
+            </section>
+            <section class="cell cell-spec" aria-labelledby="h-spec">
+              <header><h2 id="h-spec">Pulse measured in the sound</h2><p class="read" id="r-spec">waiting for sound</p></header>
+              <canvas id="c-spec" aria-hidden="true"></canvas>
+              <p class="legend"><span class="sw sw-out"></span>added by the engine <span class="sw sw-in"></span>the music’s own movement <span class="sw sw-rate"></span>set rate</p>
+            </section>
+            <section class="cell cell-signal" aria-labelledby="h-signal">
+              <header><h2 id="h-signal">Signal</h2><p class="read" id="r-signal">no frames yet</p></header>
+              <canvas id="c-bands" aria-hidden="true"></canvas>
+              <div class="dial-wrap" id="dial-wrap" hidden>
+                <div class="dial" id="dial" role="slider" tabindex="0" aria-labelledby="dial-label" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0.5">
+                  <svg viewBox="0 0 120 120" aria-hidden="true">
+                    <circle class="dial-track" cx="60" cy="60" r="46"/>
+                    <path class="dial-arc" id="dial-arc" d=""/>
+                    <g id="dial-cap"><circle class="dial-cap" cx="60" cy="60" r="34"/><line class="dial-tick" x1="60" y1="32" x2="60" y2="44"/></g>
+                  </svg>
+                </div>
+                <div class="dial-text">
+                  <p id="dial-label" class="dial-name">Engagement</p>
+                  <p class="dial-value" id="dial-value">0.55</p>
+                  <p class="dial-help">Drag, scroll or use the arrow keys. The engine treats this number exactly as it treats the headset’s.</p>
+                </div>
+              </div>
+            </section>
+            <section class="cell cell-law" aria-labelledby="h-law">
+              <header><h2 id="h-law">Control law</h2><p class="read" id="r-law">holding</p></header>
+              <canvas id="c-law" aria-hidden="true"></canvas>
+              <p class="law-words" id="law-words"></p>
+            </section>
+          </div>
+
+          <dl class="readouts" aria-label="Engine values">
+            <div><dt>Rate</dt><dd id="v-rate">18.0 Hz</dd></div>
+            <div><dt>Depth</dt><dd id="v-depth">6.0 %</dd></div>
+            <div><dt>Band swing</dt><dd id="v-swing">0.9 dB</dd></div>
+            <div><dt>Bed</dt><dd id="v-bed">−14.0 dB</dd></div>
+            <div><dt>Noise</dt><dd id="v-noise">−26.0 dBFS</dd></div>
+          </dl>
+        </div>
+
+        <div class="controls">
+          <fieldset class="seg" id="modes">
+            <legend>Mode</legend>
+          </fieldset>
+          <fieldset class="seg" id="sources">
+            <legend>Signal source</legend>
+          </fieldset>
+          <div class="keys" role="group" aria-label="Effect">
+            <button class="key" id="bypass" type="button" aria-pressed="false"><span class="lamp" aria-hidden="true"></span>Bypass</button>
+            <button class="key" id="exaggerate" type="button" aria-pressed="false"><span class="lamp" aria-hidden="true"></span>×4</button>
+          </div>
+          <p class="source-note" id="source-note"></p>
+        </div>
+
+        <div class="transport" id="transport">
+          <div class="t-buttons">
+            <button class="icon" id="prev" type="button" aria-label="Previous track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6h2v12H7zM20 6v12l-9-6z"/></svg></button>
+            <button class="icon play" id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+            <button class="icon" id="next" type="button" aria-label="Next track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6h2v12h-2zM4 6v12l9-6z"/></svg></button>
+          </div>
+          <div class="t-track">
+            <p class="t-title"><span id="t-title">Sleep</span> <span class="t-artist" id="t-artist">Scott Buckley</span></p>
+            <div class="t-seek">
+              <span class="t-time" id="t-pos">0:00</span>
+              <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position in the track">
+              <span class="t-time" id="t-dur">0:00</span>
+            </div>
+          </div>
+          <label class="t-vol"><span>Volume</span><input type="range" id="volume" min="0" max="100" value="80"></label>
+          <button class="tracks-btn" id="tracks-btn" type="button" aria-expanded="false" aria-controls="tracklist">Tracks</button>
+          <ol class="tracklist" id="tracklist" hidden></ol>
+        </div>
+        <audio id="audio" preload="none"></audio>
+      </div>
+    </section>
+
+    <section class="how" aria-labelledby="h-how">
+      <h2 id="h-how">How it works</h2>
+      <p class="how-lede">Four parts run in this page, once a second for the signal and continuously for the sound.</p>
+      <figure class="flow">
+        <svg viewBox="0 0 960 300" role="img" aria-labelledby="flow-title flow-desc">
+          <title id="flow-title">Signal flow</title>
+          <desc id="flow-desc">A source produces eight band powers each second. They become one metric, averaged over five seconds. The control law turns the metric into a depth, a bed level and a noise level. The engine applies them to the music, and the display reads the applied modulation and the output.</desc>
+          <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="f-arrow"/></marker></defs>
+          <g class="f-box"><rect x="8" y="40" width="190" height="120" rx="6"/><text x="24" y="70" class="f-h">Source</text><text x="24" y="96">recording, simulation,</text><text x="24" y="116">dial or MindWave</text><text x="24" y="142" class="f-u">8 band powers, 1 Hz</text></g>
+          <g class="f-box"><rect x="250" y="40" width="190" height="120" rx="6"/><text x="266" y="70" class="f-h">Metric</text><text x="266" y="96">engagement β÷(α+θ),</text><text x="266" y="116">alpha share, meditation</text><text x="266" y="142" class="f-u">5 s average</text></g>
+          <g class="f-box"><rect x="492" y="40" width="190" height="120" rx="6"/><text x="508" y="70" class="f-h">Control law</text><text x="508" y="96">curve, dead band,</text><text x="508" y="116">rate limit</text><text x="508" y="142" class="f-u">depth, bed, noise</text></g>
+          <g class="f-box f-engine"><rect x="734" y="40" width="218" height="120" rx="6"/><text x="750" y="70" class="f-h">Engine</text><text x="750" y="96">music + band × (W + D·sin)</text><text x="750" y="116">+ Haas delay + noise</text><text x="750" y="142" class="f-u">Web Audio, stereo</text></g>
+          <path d="M198 100H246" class="f-line" marker-end="url(#arr)"/>
+          <path d="M440 100H488" class="f-line" marker-end="url(#arr)"/>
+          <path d="M682 100H730" class="f-line" marker-end="url(#arr)"/>
+          <path d="M843 160V230H560" class="f-line f-tap" marker-end="url(#arr)"/>
+          <g class="f-box f-display"><rect x="300" y="200" width="256" height="64" rx="6"/><text x="316" y="228" class="f-h">Display</text><text x="316" y="250">applied gain, measured pulse</text></g>
+          <text x="572" y="222" class="f-u">taps</text>
+        </svg>
+      </figure>
+
+      <h3>The control law</h3>
+      <p>Each mode reads one metric and moves along a curve between three settings: deeper pulse, the preset, and a lighter pulse. A dead band around the last value it acted on keeps small wobbles from moving the sound, and the depth can change by at most a fixed amount per second.</p>
+      <div class="table-wrap">
+        <table class="law-table" id="law-table">
+          <thead><tr><th scope="col">Mode</th><th scope="col">Pulse rate</th><th scope="col">Band</th><th scope="col">Metric</th><th scope="col">Deepest at</th><th scope="col">Lightest at</th><th scope="col">Depth range</th><th scope="col">Dead band</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <h3>What the display shows</h3>
+      <dl class="explain">
+        <div><dt>Band gain applied</dt><dd>The gain the engine puts on the music’s middle band right now, in decibels against the original: the bed level plus the oscillator after the slow breathing and jitter. It is read from the audio graph, sample by sample.</dd></div>
+        <div><dt>Pulse measured in the sound</dt><dd>The envelope of the middle band is taken before and after the engine, on the audio thread, over the last five seconds. The bright line is the spectrum of after divided by before, which cancels the music’s own movement and leaves what the engine did; its peak at the dashed line is the pulse. The dim line is the music’s own movement, for scale. Bypass flattens the bright line.</dd></div>
+        <div><dt>Signal</dt><dd>The eight band powers from the source, each as a share of their total, with the bands the current metric uses highlighted. In Manual mode the dial replaces them.</dd></div>
+        <div><dt>Control law</dt><dd>The curve the controller follows. The shaded strip is the dead band, the filled dot is where the curve says the depth should go, and the ring is where it is now; the ring moves toward the dot at the rate limit.</dd></div>
+      </dl>
+
+      <h3>Measured offline</h3>
+      <p id="measure-lede">Each track below was rendered through the engine in an <code>OfflineAudioContext</code>, bypassed, on and on ×4, and the pulse was measured from the rendered sound with the same envelope method the display uses.</p>
+      <p>A bypassed render matches the input sample for sample. At the preset depth the pulse is a level change of about 0.4 to 0.8 dB, which is why ×4 exists. At 2 Hz the music’s own swells are ten times larger than the pulse, so the Sleep figures are the least precise.</p>
+      <div class="table-wrap">
+        <table class="measure-table" id="measure-table">
+          <thead><tr><th scope="col">Mode</th><th scope="col">Track</th><th scope="col">Music’s own movement</th><th scope="col">Bypassed</th><th scope="col">Engine on</th><th scope="col">×4</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <h3>The sources</h3>
+      <p><strong>Recorded session</strong> replays a stored band-power recording at one frame per second. The recording here comes from the simulator, saved to a file, and the label on the display says so. A recording from a real headset in the same format replaces it without code changes.</p>
+      <p><strong>Simulated</strong> runs that simulator live: a hidden arousal value wanders slowly, engagement rises with it, and alpha share and meditation fall with it.</p>
+      <p><strong>Manual</strong> hands the metric to you. The controller treats the dial’s value exactly as it treats a measured one, dead band and rate limit included.</p>
+      <p><strong>Headset</strong> reads a NeuroSky MindWave over Web Serial at 57,600 baud and parses its ThinkGear packets in the page. It needs Chrome or Edge on a computer.</p>
+    </section>
+
+    <section class="credits" aria-labelledby="h-credits">
+      <h2 id="h-credits">Music</h2>
+      <p>All fifteen pieces are published on Wikimedia Commons under Creative Commons Attribution licences, checked on each file’s page on 5 December 2026. They were transcoded to AAC and brought to the same loudness (−16 LUFS, linear gain); nothing else was changed. Tempo is measured with a beat tracker and shown only where the music has a steady beat.</p>
+      <ol class="credit-list" id="credit-list"></ol>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Keys: <kbd>Space</kbd> play or pause, <kbd>B</kbd> bypass, <kbd>X</kbd> ×4, <kbd>←</kbd> <kbd>→</kbd> seek ten seconds, <kbd>N</kbd> next track, <kbd>↑</kbd> <kbd>↓</kbd> turn the dial in Manual, <kbd>Esc</kbd> close the track list and release Bypass and ×4.</p>
+    <p><a href="https://github.com/ericyan534-dev/resonaite">Source code on GitHub</a></p>
+  </footer>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
