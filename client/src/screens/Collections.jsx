@@ -3,24 +3,24 @@ import { useEffect, useState } from 'react';
 import { Play, Trash2 } from 'lucide-react';
 import { apiJson } from '../api';
 import { useData } from '../data/DataContext';
-import { hourNow } from '../scene/LivingScene';
-import { SESSION_PRESETS, suggestedMode } from './Home';
+import { SESSION_PRESETS } from './Home';
 import { BackLink, GhostButton, Panel, PrimaryButton, TrackList } from '../ui/primitives';
 import { SERIF } from '../ui/type';
-import { coverBackground } from '../scene/stills';
+import { albumCover } from '../scene/stills';
+import { THEMES } from '../theme/themes';
 
 const minutes = (tracks) => Math.round(tracks.reduce((s, t) => s + (t.durationSeconds || 0), 0) / 60);
 
-/** A collection's header: its place in the theme's world, in the light of its mode (or of this hour, for a playlist). */
+/** A collection's header, set on the place: an album shows its cover, in the world it belongs to. */
 function Hero({ theme, eyebrow, title, meta, mode }) {
-  const hour = mode ? undefined : hourNow();
-  const m = mode || suggestedMode(Math.floor(hourNow()));
-  const still = coverBackground(theme, m, theme.colors.bg3, { width: 960, height: 300 }, hour);
   return (
-    <header className="r-banner r-banner-tall" style={{ background: `linear-gradient(90deg, rgba(3,8,6,0.84), rgba(3,8,6,0.5) 55%, rgba(3,8,6,0.15) 85%), ${still}` }}>
-      <p className="r-eyebrow r-on-scene">{eyebrow}</p>
-      <h1 className="r-h1 r-on-scene-title" style={{ fontFamily: SERIF }}>{title}</h1>
-      <p className="r-on-scene">{meta}</p>
+    <header className="r-coll-head">
+      {mode && <span className="r-coll-cover" style={{ background: albumCover(THEMES, mode, theme.colors.bg3, { width: 400, height: 400 }) }} aria-hidden="true" />}
+      <div>
+        <p className="r-eyebrow">{eyebrow}</p>
+        <h1 className="r-display" style={{ fontFamily: SERIF }}>{title}</h1>
+        <p className="r-lede">{meta}</p>
+      </div>
     </header>
   );
 }
@@ -33,7 +33,7 @@ export function AlbumPage({ theme, album, onBack, currentId, playing, onPlay, on
     apiJson(`/api/albums/${album.id}`).then((d) => setTracks(d.tracks)).catch((e) => setError(e.message));
   }, [album.id]);
   return (
-    <div className="r-main r-narrow">
+    <div className="r-main r-page">
       <BackLink theme={theme} onClick={onBack}>Library</BackLink>
       <Hero theme={theme} mode={modeId} eyebrow={`Album · ${album.moodCategory}`}
         title={album.title} meta={`${album.trackCount} pieces · ${minutes(tracks)} min`} />
@@ -73,7 +73,7 @@ export function PlaylistPage({ theme, playlist, onBack, currentId, playing, onPl
   const tracks = detail?.tracks || [];
 
   return (
-    <div className="r-main r-narrow">
+    <div className="r-main r-page">
       <BackLink theme={theme} onClick={onBack}>Library</BackLink>
       <Hero theme={theme} eyebrow="Playlist" title={detail?.name || playlist.name}
         meta={`${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'} · ${minutes(tracks)} min`} />

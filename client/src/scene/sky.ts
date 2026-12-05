@@ -28,12 +28,22 @@ const DAY: [number, Rgb, Rgb, Rgb][] = [
   [24, hex('#070d1a'), hex('#1b2738'), hex('#26344a')],
 ];
 
-// Each world's air: a tint toward its own colour and how much haze it holds.
-const WORLD_GRADE: Record<WorldId, { tint: Rgb; amount: number; glow: number }> = {
-  forest: { tint: hex('#7fae9a'), amount: 0.12, glow: 0.9 },
-  ocean: { tint: hex('#6fa8c0'), amount: 0.16, glow: 1.0 },
-  mountain: { tint: hex('#a8b8d8'), amount: 0.1, glow: 0.8 },
-  desert: { tint: hex('#e0a070'), amount: 0.2, glow: 1.15 },
+// Each world's air and sky: the forest's green-blue, the coast's sea-washed teal, the
+// mountains' deep cobalt over cold white, the desert's dust. Tints toward each, how much,
+// and how strongly the light scatters.
+const WORLD_GRADE: Record<WorldId, { tint: Rgb; amount: number; top: Rgb; topAmount: number; glow: number }> = {
+  forest: { tint: hex('#86b49c'), amount: 0.16, top: hex('#2f5a66'), topAmount: 0.18, glow: 0.9 },
+  ocean: { tint: hex('#7cc4d2'), amount: 0.26, top: hex('#1f6a92'), topAmount: 0.3, glow: 1.0 },
+  mountain: { tint: hex('#dfe8f6'), amount: 0.22, top: hex('#1a347a'), topAmount: 0.34, glow: 0.75 },
+  desert: { tint: hex('#e6a468'), amount: 0.34, top: hex('#8a8fa8'), topAmount: 0.22, glow: 1.2 },
+};
+
+/** Where each world puts its sun and its horizon, so each is composed around its own focal point. */
+export const WORLD_FRAME: Record<WorldId, { sun: number; horizon: number }> = {
+  forest: { sun: 0, horizon: 0 },
+  ocean: { sun: 0.14, horizon: 0.05 },
+  mountain: { sun: -0.2, horizon: -0.05 },
+  desert: { sun: 0.06, horizon: 0.03 },
 };
 
 /** The moon takes a little of each world's air. */
@@ -74,7 +84,7 @@ export function lightAt(hour: number, mode: ModeId, world: WorldId = 'forest'): 
   // Each world's air colours the night more than the day, so the four nights differ.
   const sunUpEarly = h >= 6 && h <= 20;
   const nightBoost = sunUpEarly ? 1 : 2.4;
-  top = mix(top, scale(w.tint, sunUpEarly ? 1 : 0.32), w.amount * 0.5 * nightBoost);
+  top = mix(top, scale(w.top, sunUpEarly ? 1 : 0.3), Math.min(0.8, w.topAmount * nightBoost));
   horizon = mix(horizon, scale(w.tint, sunUpEarly ? 1 : 0.42), w.amount * nightBoost);
   const m = MODE_TINT[mode];
   top = scale(mix(top, m.tint, m.amount), m.dim);
@@ -90,7 +100,7 @@ export function lightAt(hour: number, mode: ModeId, world: WorldId = 'forest'): 
   glow = scale(glow, (sunUp ? 0.45 + 0.35 * (1 - arc) : 0.18) * w.glow * m.dim);
   return {
     top, horizon, glow,
-    body: [0.14 + 0.72 * p, 0.12 + 0.62 * arc],
+    body: [Math.min(0.9, Math.max(0.08, 0.14 + 0.72 * p + WORLD_FRAME[world].sun)), 0.12 + 0.6 * arc],
     bodyColor: sunUp ? mix(hex('#ffc890'), hex('#fffaf0'), arc) : hex(MOON[world]),
     daylight,
     warmth,

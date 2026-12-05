@@ -14,16 +14,18 @@ import { MOODS } from '../theme/themes';
 import { MOOD_LABEL } from './Mood';
 import { SessionRecord } from '../components/SessionRecord';
 import { ModePicker } from '../components/ModePicker';
-import { LivingScene } from '../scene/LivingScene';
+import { HistoryRings } from '../components/HistoryRings';
 import { GrowthRings } from '../scene/GrowthRings';
 import { ringOf } from '../scene/rings';
 import { LiveScopes, EffectKeys } from '../components/ModulationPanel';
 import { SourceLine } from '../components/SignalSheet';
-import { Chip, GhostButton, PageTitle, Panel, PrimaryButton, SectionTitle } from '../ui/primitives';
+import { Chip, GhostButton, PrimaryButton, SectionTitle } from '../ui/primitives';
 import { SERIF } from '../ui/type';
 
-const SESSION_DURATIONS = [1, 15, 25, 30, 45, 60];
-const BREAK_DURATIONS = [1, 5, 10, 15];
+// One-minute rounds exist only for checking the app (?short in the address).
+const SHORT = typeof location !== 'undefined' && new URLSearchParams(location.search).has('short');
+const SESSION_DURATIONS = SHORT ? [1, 15, 25, 30, 45, 60] : [15, 25, 30, 45, 60];
+const BREAK_DURATIONS = SHORT ? [1, 5, 10, 15] : [5, 10, 15];
 const DIRECTION = { deepening: 'deepening', holding: 'holding the preset', easing: 'easing' };
 
 const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -38,7 +40,7 @@ function notifyIfHidden(enabled, title, body) {
   try { new Notification(title, { body, icon: '/favicon.svg' }); } catch { /* not supported */ }
 }
 
-export function Session({ theme, initialConfig, notify, onActiveChange, onPausedMain, registerSessionControls, onConnectHeadset }) {
+export function Session({ theme, initialConfig, notify, onActiveChange, onPausedMain, registerSessionControls, onConnectHeadset, onEnded }) {
   const data = useData();
   const engine = useEngine();
   const signal = useSignal();
@@ -48,7 +50,9 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   const [sessionLen, setSessionLen] = useState(initialConfig?.sessionLen || 25);
   const [breakLen, setBreakLen] = useState(initialConfig?.breakLen || 5);
   const [rounds, setRounds] = useState(initialConfig?.rounds || 4);
-  const [mode, setMode] = useState(initialConfig?.mode || 'focus');
+  const [mode, setModeState] = useState(initialConfig?.mode || engine.mode);
+  // Choosing a mode here sets the engine's mode too, so the whole app agrees on it.
+  const setMode = useCallback((m) => { setModeState(m); engine.setMode(m); }, [engine]);
   const [selected, setSelected] = useState([]);
   const [moodBefore, setMoodBefore] = useState(null);
   const [moodAfter, setMoodAfter] = useState(null);
@@ -95,7 +99,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
       setMode(initialConfig.mode);
       setPhase('greeting');
     }
-  }, [initialConfig]);
+  }, [initialConfig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tracks for the mode, chosen by default; the listener can change them.
   const modeName = PRESETS[mode].name;
@@ -197,11 +201,12 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     breakAudio.current.pause();
     setSummary({ seconds: Math.round(focusSeconds.current), rounds: roundsDone.current, early });
     setPhase('complete');
-    if (modeBefore.current) engine.setMode(modeBefore.current);
-    void close(null);
+    engine.setMode(mode);
+    onEnded?.(track);
+    void close(null).then(() => data.refreshStats());
     onActiveChange(false);
     notifyIfHidden(notify, 'Session complete', `${spoken(focusSeconds.current)} of ${PRESETS[mode].name}.`);
-  }, [rounds, onActiveChange, notify, mode, close, engine]);
+  }, [rounds, onActiveChange, notify, mode, close, engine, onEnded, track, data]);
 
   const nextRound = useCallback(() => {
     breakAudio.current.pause();
@@ -264,8 +269,14 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     }
   };
 
+  // The session is saved when it ends; a mood chosen afterwards is added to it straight away.
+  const chooseMoodAfter = (m) => {
+    const next = moodAfter === m ? null : m;
+    setMoodAfter(next);
+    void close(next).then(() => data.refreshStats());
+  };
+
   const done = async () => {
-    await close(moodAfter);
     sessionId.current = null;
     setMoodBefore(null);
     setMoodAfter(null);
@@ -273,6 +284,11 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     setPhase('greeting');
     void data.refreshStats();
   };
+
+  // While no session runs, the screen follows the engine's mode, so every label agrees.
+  useEffect(() => {
+    if ((phase === 'greeting' || phase === 'config') && engine.mode !== mode) setModeState(engine.mode);
+  }, [engine.mode, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Space and the arrow keys reach the session player while a session runs.
   useEffect(() => {
@@ -282,19 +298,20 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   useEffect(() => () => { audio.current.pause(); breakAudio.current.pause(); }, []);
 
   const totalMin = rounds * sessionLen + (rounds - 1) * breakLen;
-  const plan = `${rounds} × ${sessionLen} min${rounds > 1 ? `, ${breakLen}-min breaks` : ''} · ${totalMin} min in all`;
+  const plan = `${rounds > 1 ? `${rounds} rounds of ${sessionLen} minutes, ${breakLen}-minute breaks` : `One round of ${sessionLen} minutes`} · ${totalMin} minutes in all`;
 
   if (phase === 'greeting' || phase === 'config') {
     const editing = phase === 'config';
     return (
-      <div className="r-main r-narrow">
-        <PageTitle theme={theme} title="Sessions">
-          Music through one mode for a set time, in rounds with breaks. Each minute you play grows a ring.
-        </PageTitle>
+      <div className="r-main r-page">
+        <header className="r-arrival r-arrival-sm">
+          <h1 className="r-display" style={{ fontFamily: SERIF }}>Sessions</h1>
+          <p className="r-lede">Choose a mode and how long. Each minute you play grows a ring.</p>
+        </header>
 
-        <Panel theme={theme} className="r-start">
-          <ModePicker theme={theme} value={mode} onChange={setMode} />
-          <p className="r-start-plan"><strong>{PRESETS[mode].name}, {PRESETS[mode].rateHz} Hz.</strong> {plan} · {playlist.length} {playlist.length === 1 ? 'piece' : 'pieces'}</p>
+        <section className="r-start" aria-label="Plan the session">
+          <ModePicker value={mode} onChange={setMode} />
+          <p className="r-start-plan">{plan} · {playlist.length} {playlist.length === 1 ? 'piece' : 'pieces'}</p>
 
           {editing && (
             <div className="r-start-edit">
@@ -309,7 +326,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
                   <div className="r-chip-row">{BREAK_DURATIONS.map((d) => <Chip key={d} theme={theme} on={breakLen === d} onClick={() => setBreakLen(d)}>{d} min</Chip>)}</div>
                 </fieldset>
               )}
-              <fieldset className="r-fieldset"><legend>How do you feel now? <span className="r-optional">Optional, saved with the session</span></legend>
+              <fieldset className="r-fieldset"><legend>How do you feel now? <span className="r-optional">Optional</span></legend>
                 <div className="r-chip-row" role="group" aria-label="Mood before">
                   {MOODS.map((m) => <Chip key={m} theme={theme} on={moodBefore === m} onClick={() => setMoodBefore(moodBefore === m ? null : m)}>{MOOD_LABEL[m]}</Chip>)}
                 </div>
@@ -322,7 +339,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
                       <label>
                         <input type="checkbox" checked={selected.includes(t.id)} onChange={() => setSelected((x) => (x.includes(t.id) ? x.filter((y) => y !== t.id) : [...x, t.id]))} />
                         <span style={{ fontFamily: SERIF }}>{t.title}</span>
-                        <span style={{ color: theme.colors.textDim }}>{t.artist} · {t.moodCategory}</span>
+                        <span>{t.artist} · {t.moodCategory}</span>
                       </label>
                     </li>
                   ))}
@@ -332,129 +349,113 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
           )}
 
           {error && <p className="r-error" role="alert">{error}</p>}
-          <div className="r-start-actions">
+          <div className="r-sticky-actions">
             <PrimaryButton theme={theme} onClick={start} disabled={!playlist.length}><Play size={18} aria-hidden="true" /> Start the session</PrimaryButton>
-            {!editing && <GhostButton theme={theme} onClick={() => setPhase('config')}>Change the plan</GhostButton>}
+            {!editing && <button type="button" className="r-linkbtn" onClick={() => setPhase('config')}>Change the plan</button>}
           </div>
           <div className="r-start-signal">
             <SourceLine theme={theme} compact />
             <button type="button" className="r-linkbtn" onClick={onConnectHeadset}>{signal.sourceId.startsWith('headset') ? 'Headset connection' : 'Connect a headset'}</button>
           </div>
-        </Panel>
+        </section>
 
-        <SectionTitle theme={theme} note={data.stats?.totalSessions ? `${data.stats.totalSessions} finished · ${Math.round(data.stats.totalSeconds / 60)} min` : undefined}>Your sessions</SectionTitle>
-        <SessionRecord theme={theme} empty="Your finished sessions collect here as rings, one ring for every minute you listened, so you can see how each one went." />
+        <SectionTitle theme={theme} note={data.stats?.totalSessions ? `${data.stats.totalSessions} finished · ${Math.round(data.stats.totalSeconds / 60)} min` : undefined}>Your rings</SectionTitle>
+        <div className="r-rings-wide">
+          <HistoryRings theme={theme} size={260} />
+          <SessionRecord theme={theme} limit={8} size={88} empty="Finished sessions gather here, newest first, each as its own small cross-section." />
+        </div>
       </div>
     );
   }
 
   if (phase === 'session') {
-    const total = sessionLen * 60;
-    const progress = 1 - left / total;
+    const progress = 1 - left / (sessionLen * 60);
+    const count = rings.length + (currentRing ? 1 : 0);
     return (
-      <div className="r-main r-narrow">
-        <Panel theme={theme} className="r-session">
-          <div className="r-session-head">
-            <p className="r-eyebrow" style={{ color: theme.colors.accent, margin: 0 }}>{PRESETS[mode].name} session · {PRESETS[mode].rateHz} Hz</p>
-            <p style={{ color: theme.colors.textDim }}>Round {round} of {rounds}</p>
+      <div className="r-main r-page r-page-session">
+        <p className="r-session-line">
+          <span>{PRESETS[mode].name} · {PRESETS[mode].rateHz} Hz</span>
+          <span>Round {round} of {rounds}</span>
+        </p>
+        <div className="r-timer" aria-label={`${count} ${count === 1 ? 'ring' : 'rings'} so far`}>
+          <GrowthRings theme={theme} rings={rings} current={currentRing} progress={progress} size={300} />
+          <div className="r-timer-text" role="timer" aria-live="off">
+            <span style={{ fontFamily: SERIF }}>{clock(left)}</span>
+            <span>{running ? 'left in this round' : 'paused'}</span>
           </div>
-          <LivingScene theme={theme} variant="session" playing={running} mode={mode} label="session scene">
-            <div className="r-timer">
-              <GrowthRings theme={theme} rings={rings} current={currentRing} progress={progress} />
-              <div className="r-timer-text" role="timer" aria-live="off">
-                <span style={{ fontFamily: SERIF }}>{clock(left)}</span>
-                <span>{running ? 'left in this round' : 'paused'}</span>
-              </div>
-            </div>
-          </LivingScene>
-          <p className="r-note r-center">
-            {rings.length + (currentRing ? 1 : 0)} {rings.length + (currentRing ? 1 : 0) === 1 ? 'ring' : 'rings'} so far: one per minute played, wider where the pulse went deeper.
-          </p>
-          <div className="r-transport">
-            <button type="button" className="r-icon-btn" onClick={() => step(-1)} aria-label="Previous track"><SkipBack size={20} /></button>
-            <button type="button" className="r-play" onClick={toggle} aria-label={running ? 'Pause the session' : 'Resume the session'}
-              style={{ background: theme.colors.accent, color: theme.colors.bg1 }}>
-              {running ? <Pause size={20} /> : <Play size={20} style={{ marginLeft: 2 }} />}
-            </button>
-            <button type="button" className="r-icon-btn" onClick={() => step(1)} aria-label="Next track"><SkipForward size={20} /></button>
-          </div>
-          <p className="r-center" style={{ fontFamily: SERIF, fontSize: 17 }}>{track ? `${track.title}, ${track.artist}` : 'Loading the first track…'}</p>
-          {error && <p className="r-error" role="alert">{error}</p>}
-
+        </div>
+        <p className="r-session-track" style={{ fontFamily: SERIF }}>{track ? `${track.title}, ${track.artist}` : 'Finding the first piece…'}</p>
+        <div className="r-transport">
+          <button type="button" className="r-icon-btn" onClick={() => step(-1)} aria-label="Previous piece"><SkipBack size={22} /></button>
+          <button type="button" className="r-play r-play-big" onClick={toggle} aria-label={running ? 'Pause the session' : 'Resume the session'}
+            style={{ background: theme.colors.accent, color: theme.colors.bg1 }}>
+            {running ? <Pause size={24} /> : <Play size={24} style={{ marginLeft: 2 }} />}
+          </button>
+          <button type="button" className="r-icon-btn" onClick={() => step(1)} aria-label="Next piece"><SkipForward size={22} /></button>
+        </div>
+        {error && <p className="r-error" role="alert">{error}</p>}
+        <div className="r-session-actions">
+          {round < rounds && <GhostButton theme={theme} onClick={() => { roundsDone.current = round; toBreak(); }}>Take the break now</GhostButton>}
+          <button type="button" className="r-linkbtn r-link-quiet" onClick={() => finish(true)}>End the session</button>
+        </div>
+        <details className="r-instruments">
+          <summary>Instruments: depth ×{controller.depthMul.toFixed(2)}, {engine.adaptive ? DIRECTION[direction] : 'fixed'}</summary>
           <div className="r-session-engine">
-            <div className="r-modpanel-row" style={{ marginTop: 0 }}>
-              <EffectKeys theme={theme} />
-              <p style={{ color: theme.colors.textDim, fontSize: 14 }}>
-                {engine.adaptive ? `Control law ${DIRECTION[direction]}, depth ×${controller.depthMul.toFixed(2)}` : 'Fixed depth'}
-              </p>
-            </div>
+            <EffectKeys theme={theme} />
             <SourceLine theme={theme} />
             <LiveScopes theme={theme} playing={running} height={96} />
           </div>
-
-          <div className="r-session-actions">
-            {round < rounds && <GhostButton theme={theme} onClick={() => { roundsDone.current = round; toBreak(); }}>Take the break now</GhostButton>}
-            <GhostButton theme={theme} tone="danger" onClick={() => finish(true)}>End the session</GhostButton>
-          </div>
-        </Panel>
+        </details>
       </div>
     );
   }
 
   if (phase === 'break') {
     return (
-      <div className="r-main r-narrow">
-        <Panel theme={theme} className="r-session">
-          <div className="r-session-head">
-            <p className="r-eyebrow" style={{ margin: 0 }}>Break</p>
-            <p style={{ color: theme.colors.textDim }}>After round {round} of {rounds}</p>
+      <div className="r-main r-page r-page-session">
+        <p className="r-session-line"><span>Break</span><span>After round {round} of {rounds}</span></p>
+        <div className="r-timer r-timer-break">
+          <div className="r-timer-text" role="timer" aria-live="off">
+            <span style={{ fontFamily: SERIF }}>{clock(left)}</span>
+            <span>{running ? 'until the next round' : 'paused'}</span>
           </div>
-          <LivingScene theme={theme} variant="session" playing={running} mode="relax" label="break scene">
-            <div className="r-timer r-timer-break">
-              <div className="r-timer-text" role="timer" aria-live="off">
-                <span style={{ fontFamily: SERIF }}>{clock(left)}</span>
-                <span>{running ? 'until the next round' : 'paused'}</span>
-              </div>
-            </div>
-          </LivingScene>
-          <p className="r-note r-center">A slower piece plays through Relax, so the water slows too. Your rings carry on when the next round starts.</p>
-          <div className="r-session-actions">
-            <PrimaryButton theme={theme} onClick={nextRound}>{round >= rounds ? 'Finish' : 'Start the next round now'}</PrimaryButton>
-            <GhostButton theme={theme} onClick={toggle}>{running ? 'Pause' : 'Resume'}</GhostButton>
-            <GhostButton theme={theme} tone="danger" onClick={() => finish(true)}>End the session</GhostButton>
-          </div>
-        </Panel>
+        </div>
+        <p className="r-session-track" style={{ fontFamily: SERIF }}>A slower piece, through Relax.</p>
+        <div className="r-session-actions">
+          <PrimaryButton theme={theme} onClick={nextRound}>{round >= rounds ? 'Finish' : 'Start the next round now'}</PrimaryButton>
+          <GhostButton theme={theme} onClick={toggle}>{running ? 'Pause' : 'Resume'}</GhostButton>
+          <button type="button" className="r-linkbtn r-link-quiet" onClick={() => finish(true)}>End the session</button>
+        </div>
       </div>
     );
   }
 
-  // Complete.
+  // Complete: already saved; the mood can be added.
   const finalRings = ringsRef.current;
   const meanDepth = finalRings.length ? finalRings.reduce((x, r) => x + r.depth, 0) / finalRings.length : 0;
   return (
-    <div className="r-main r-narrow">
-      <Panel theme={theme} className="r-summary">
+    <div className="r-main r-page r-page-session r-page-summary">
+      <div className="r-summary">
         <div className="r-summary-rings">
-          <GrowthRings theme={theme} rings={finalRings} current={null} progress={1} size={240} />
+          <GrowthRings theme={theme} rings={finalRings} current={null} progress={1} size={260} />
         </div>
         <div className="r-summary-body">
-          <p className="r-eyebrow">{PRESETS[mode].name} · {PRESETS[mode].rateHz} Hz</p>
-          <h1 className="r-h1" style={{ fontFamily: SERIF }}>{summary?.early ? 'Session ended' : 'Session complete'}</h1>
+          <p className="r-eyebrow">{PRESETS[mode].name} · saved to your rings</p>
+          <h1 className="r-display" style={{ fontFamily: SERIF }}>{summary?.early ? 'Session ended' : 'Session complete'}</h1>
           <dl className="r-stats r-stats-3">
             <div><dt>Played</dt><dd>{summary ? spoken(summary.seconds) : '–'}</dd></div>
             <div><dt>Rounds</dt><dd>{summary ? `${summary.rounds} of ${rounds}` : '–'}</dd></div>
             <div><dt>Mean depth</dt><dd>×{meanDepth.toFixed(2)}</dd></div>
           </dl>
-          <p className="r-note">One ring for each minute: wider where the pulse went deeper, lighter where the signal sat higher.</p>
           <fieldset className="r-fieldset" style={{ marginTop: 18 }}><legend>How do you feel now? <span className="r-optional">Optional</span></legend>
             <div className="r-chip-row" role="group" aria-label="Mood after">
-              {MOODS.map((m) => <Chip key={m} theme={theme} on={moodAfter === m} onClick={() => setMoodAfter(moodAfter === m ? null : m)}>{MOOD_LABEL[m]}</Chip>)}
+              {MOODS.map((m) => <Chip key={m} theme={theme} on={moodAfter === m} onClick={() => chooseMoodAfter(m)}>{MOOD_LABEL[m]}</Chip>)}
             </div>
           </fieldset>
           {error && <p className="r-error" role="alert" style={{ marginTop: 16 }}>{error}</p>}
-          <PrimaryButton theme={theme} style={{ marginTop: 20 }} onClick={done}>Save to your sessions</PrimaryButton>
+          <PrimaryButton theme={theme} style={{ marginTop: 20 }} onClick={done}>Done</PrimaryButton>
         </div>
-      </Panel>
+      </div>
     </div>
   );
 }

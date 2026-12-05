@@ -6,9 +6,8 @@
  * frames run long, and falls back to a painted still without WebGL.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Pause, Play } from 'lucide-react';
 import { VERTEX, FRAGMENT, FRAGMENT_LOW } from './shader';
-import { lightAt, landFrom } from './sky';
+import { lightAt, landFrom, WORLD_FRAME } from './sky';
 import { readAudio } from './signals';
 import { useEngine, useControl } from '../audio/EngineContext';
 import { useSignal } from '../signal/SignalContext';
@@ -64,7 +63,7 @@ function setupOn(gl, low = false) {
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const u = {};
   for (const n of ['uRes', 'uWorld', 'uTop', 'uHorizon', 'uBodyColor', 'uFar', 'uMid', 'uNear', 'uAccent', 'uWater', 'uBody',
-    'uDaylight', 'uWarmth', 'uGlow', 'uSwell', 'uPhase', 'uWind', 'uWindPhase', 'uLight', 'uMist', 'uHorizonY']) u[n] = gl.getUniformLocation(prog, n);
+    'uDaylight', 'uWarmth', 'uGlow', 'uSwell', 'uPhase', 'uWind', 'uWindPhase', 'uLight', 'uMist', 'uHorizonY', 'uPan', 'uGrowth']) u[n] = gl.getUniformLocation(prog, n);
   return { gl, u };
 }
 
@@ -91,6 +90,8 @@ function paint(gl, u, w, h, p) {
   gl.uniform1f(u.uLight, p.light);
   gl.uniform1f(u.uMist, p.mist);
   gl.uniform1f(u.uHorizonY, p.horizon);
+  gl.uniform1f(u.uPan, p.pan ?? 0);
+  gl.uniform1f(u.uGrowth, p.growth ?? 0);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
 
@@ -98,8 +99,8 @@ function paint(gl, u, w, h, p) {
 let stillCtx;
 const stillCache = new Map();
 /** A still of a world at an hour and mode, as an image URL; '' without WebGL. */
-export function paintStill(theme, { mode = 'focus', hour = 9, width = 320, height = 200, horizon = 0.38 } = {}) {
-  const key = `${theme.id}|${mode}|${hour}|${width}x${height}|${horizon}|2`;
+export function paintStill(theme, { mode = 'focus', hour = 9, width = 320, height = 200, horizon = 0.38, pan = 0 } = {}) {
+  const key = `${theme.id}|${mode}|${hour}|${width}x${height}|${horizon}|${pan}|3`;
   if (stillCache.has(key)) return stillCache.get(key);
   let url = '';
   try {
@@ -116,7 +117,7 @@ export function paintStill(theme, { mode = 'focus', hour = 9, width = 320, heigh
       paint(gl, u, width, height, {
         world: WORLD[theme.id] ?? 0,
     themeId: theme.id, sky: lightAt(hour, mode, theme.id), land: landFrom(theme.colors),
-        swell: 0, phase: 0, wind: 0.3, windPhase: 0, light: 0.2, mist: 0, horizon,
+        swell: 0, phase: 0, wind: 0.3, windPhase: 0, light: 0.2, mist: 0, horizon: horizon + (WORLD_FRAME[theme.id]?.horizon ?? 0), pan, growth: 0.4,
       });
       url = c.toDataURL('image/webp', 0.85);
     }
@@ -142,12 +143,12 @@ export function useStillScene() {
   return [still, toggle];
 }
 
-export function LivingScene({ theme, variant = 'hero', playing = false, mode: modeProp, className = '', children, label }) {
+export function LivingScene({ theme, variant = 'hero', playing = false, mode: modeProp, className = '', children, camera, growth = 0 }) {
   const engine = useEngine();
   const { applied } = useControl();
   const signal = useSignal();
   const reduced = usePrefersReducedMotion();
-  const [still, toggleStill] = useStillScene();
+  const [still] = useStillScene();
   const canvasRef = useRef(null);
   const [failed, setFailed] = useState(false);
   const mode = modeProp || engine.mode;
@@ -168,6 +169,10 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
     wind: typeof x === 'number' ? Math.min(1, Math.max(0, (x - lo) / (hi - lo))) : 0.3,
     mist: signal.quality !== 'good' || ['lost', 'reconnecting', 'failed'].includes(signal.headset?.stage) ? 1 : 0,
     moving: !reduced && !still,
+    reduced,
+    camera: camera || { pan: 0, horizon: HORIZON[variant] ?? 0.4 },
+    frame: WORLD_FRAME[theme.id] || { horizon: 0 },
+    growth,
   };
   const light = lightAt(hourNow(), mode, theme.id);
 
@@ -185,7 +190,7 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
     let lowHere = lowQuality;
     const buf = new Float32Array(4096);
     const lvl = new Float32Array(1024);
-    const s = { swell: 0, phase: 0, windPhase: 0, light: 0, mist: 0, last: performance.now(), visible: true, scale: 0.8, slow: 0, sky: lightAt(hourNow(), live.current.mode, live.current.themeId), skyAt: -Infinity };
+    const s = { swell: 0, phase: 0, windPhase: 0, light: 0, mist: 0, last: performance.now(), visible: true, scale: 0.8, slow: 0, sky: lightAt(hourNow(), live.current.mode, live.current.themeId), skyAt: -Infinity, pan: live.current.camera.pan, hz: live.current.camera.horizon };
     let raf = 0;
     let drawnStill = '';
 
@@ -196,10 +201,12 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
       raf = requestAnimationFrame(frame);
       const L = live.current;
       if (!s.visible || document.hidden) { s.last = now; return; }
-      const stillKey = `${L.world}|${L.mode}|${canvas.clientWidth}x${canvas.clientHeight}|${Math.round(L.wind * 10)}|${L.mist}`;
-      if (!L.moving && drawnStill === stillKey) { s.last = now; return; }
+      // The camera travels between places when the page changes (instantly with reduced motion).
+      const travelling = Math.abs(s.pan - L.camera.pan) > 0.002 || Math.abs(s.hz - L.camera.horizon) > 0.001;
+      const stillKey = `${L.world}|${L.mode}|${canvas.clientWidth}x${canvas.clientHeight}|${Math.round(L.wind * 10)}|${L.mist}|${L.camera.pan}|${L.camera.horizon}|${L.growth}`;
+      if (!L.moving && !travelling && drawnStill === stillKey) { s.last = now; return; }
       const interval = now - s.last;
-      if (L.moving && interval < 30) return; // about 30 frames a second is enough for water
+      if ((L.moving || travelling) && interval < 30) return; // about 30 frames a second is enough for water
       const dt = Math.min(0.1, interval / 1000);
       s.last = now;
 
@@ -222,6 +229,9 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
       } else if (!L.playing) {
         s.swell = 0;
       }
+      const glide = L.reduced ? 1 : 1 - Math.exp(-dt / 0.55);
+      s.pan += (L.camera.pan - s.pan) * glide;
+      s.hz += (L.camera.horizon - s.hz) * glide;
       if (now - s.skyAt > 10000 || !L.moving) {
         s.sky = lightAt(hourNow(), L.mode, L.themeId);
         s.skyAt = now;
@@ -234,11 +244,13 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
 
       const t0 = performance.now();
-      // On a tall phone hero the words sit low, so the land rises above them.
-      const tall = w / h < 0.9 && (variant === 'hero' || variant === 'entry');
+      // On a tall phone screen the words sit low, so the land rises above them.
+      const tall = w / h < 0.9;
       paint(gl, u, w, h, {
-        world: L.world, sky: s.sky, land: L.land, swell: s.swell, phase: s.phase, wind: L.wind,
-        windPhase: s.windPhase, light: s.light, mist: s.mist, horizon: tall ? 0.6 : HORIZON[variant] ?? 0.4,
+        // On a tall screen the sun or moon keeps low, near the trees, away from the words at the top.
+        world: L.world, sky: tall ? { ...s.sky, body: [s.sky.body[0], s.sky.body[1] * 0.42] } : s.sky, land: L.land, swell: s.swell, phase: s.phase, wind: L.wind,
+        windPhase: s.windPhase, light: s.light, mist: s.mist, pan: s.pan, growth: L.growth,
+        horizon: (tall ? Math.max(s.hz, 0.5) + 0.06 : s.hz) + L.frame.horizon,
       });
       // With ?measure in the address, wait for the GPU so the cost includes the drawing itself.
       if (MEASURE) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL);
@@ -265,7 +277,7 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
       stats.swell = s.swell;
       stats.light = s.light;
       stats.pulseHz = L.pulseHz;
-      drawnStill = L.moving ? '' : stillKey;
+      drawnStill = L.moving || travelling ? '' : stillKey;
     };
     raf = requestAnimationFrame(frame);
     return () => {
@@ -282,12 +294,6 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
     <div className={`r-scene r-scene-${variant} ${className}`} style={fallback}>
       <div ref={canvasRef} className="r-scene-layer" aria-hidden="true" />
       <div className="r-scene-content">{children}</div>
-      {!reduced && !failed && (
-        <button type="button" className="r-scene-still" onClick={toggleStill} aria-pressed={still}
-          aria-label={still ? `Let the scene move${label ? `: ${label}` : ''}` : `Hold the scene still${label ? `: ${label}` : ''}`}>
-          {still ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
-        </button>
-      )}
     </div>
   );
 }

@@ -9,7 +9,6 @@ import { apiJson, TOKEN_KEY } from '../api';
 import { Mark } from '../components/Mark';
 import { PrimaryButton } from '../ui/primitives';
 import { SERIF } from '../ui/type';
-import { LivingScene } from '../scene/LivingScene';
 
 export function Entry({ theme, onEnter, onUnlockAudio }) {
   const [mode, setMode] = useState('choose'); // choose | signin | register
@@ -44,16 +43,15 @@ export function Entry({ theme, onEnter, onUnlockAudio }) {
   };
 
   return (
-    <LivingScene theme={theme} variant="entry" label="lake scene">
-      <main className="r-entry">
+    <main className="r-entry">
         <div className="r-entry-inner">
           <div className="r-entry-brand"><Mark size={40} /><span style={{ fontFamily: SERIF }}>resonaite</span></div>
           {mode === 'choose' ? (
             <>
               <h1 className="r-entry-title" style={{ fontFamily: SERIF }}>Music that pulses with you.</h1>
               <p className="r-entry-lede">
-                An engine swings the middle of the music 2 to 18 times a second. A brain signal, a recording,
-                a simulation or a dial you turn sets how deep the swing goes, and the water here moves with it.
+                The middle of the music swings, 2 to 18 times a second. A brain signal, a sample recording,
+                a simulation or a dial sets how deep it goes.
               </p>
               <PrimaryButton theme={theme} onClick={start} disabled={busy} className="r-btn-large">
                 <Play size={20} aria-hidden="true" /> {busy ? 'Starting…' : 'Start listening'}
@@ -89,7 +87,6 @@ export function Entry({ theme, onEnter, onUnlockAudio }) {
             </form>
           )}
         </div>
-      </main>
-    </LivingScene>
+    </main>
   );
 }

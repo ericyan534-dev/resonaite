@@ -5,10 +5,11 @@
 import { useMemo, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { useData } from '../data/DataContext';
-import { Chip, Panel, PageTitle, PrimaryButton, SectionTitle, TrackList } from '../ui/primitives';
+import { Chip, Panel, PrimaryButton, TrackList } from '../ui/primitives';
 import { SERIF } from '../ui/type';
 import { Grove } from '../components/Grove';
-import { coverBackground } from '../scene/stills';
+import { albumCover } from '../scene/stills';
+import { THEMES } from '../theme/themes';
 
 const TABS = [
   { id: 'all', label: 'All pieces' },
@@ -49,11 +50,21 @@ export function Library({ theme, currentId, playing, onPlay, onAlbumOpen, onPlay
   };
 
   return (
-    <div className="r-main r-narrow">
-      <PageTitle theme={theme} title="Library">
-        Every piece you can play, what you saved and liked, and your playlists.
-      </PageTitle>
+    <div className="r-main r-page">
+      <header className="r-arrival r-arrival-sm">
+        <h1 className="r-display" style={{ fontFamily: SERIF }}>Library</h1>
+      </header>
       <Grove theme={theme} tracks={data.tracks} library={data.library} currentId={currentId} playing={playing} onPlay={onPlay} />
+
+      <div className="r-covers r-covers-sm" aria-label="Albums">
+        {data.albums.map((a) => (
+          <button key={a.id} type="button" className="r-cover" onClick={() => onAlbumOpen(a)}>
+            <span className="r-cover-art" style={{ background: albumCover(THEMES, a.moodCategory, theme.colors.bg3) }} />
+            <span className="r-cover-title" style={{ fontFamily: SERIF }}>{a.title}</span>
+            <span className="r-cover-meta">{a.moodCategory} · {a.trackCount} pieces</span>
+          </button>
+        ))}
+      </div>
 
       <div className="r-chip-row" role="tablist" aria-label="Library sections">
         {TABS.map((t) => (
@@ -107,20 +118,6 @@ export function Library({ theme, currentId, playing, onPlay, onAlbumOpen, onPlay
         </>
       )}
 
-      <SectionTitle theme={theme}>Albums</SectionTitle>
-      <div className="r-tiles r-tiles-compact">
-        {data.albums.map((a) => (
-          <button key={a.id} type="button" className="r-tile" onClick={() => onAlbumOpen(a)}>
-            <span className="r-tile-art" style={{ background: coverBackground(theme, a.moodCategory, theme.colors.bg3) }}>
-              <span className="r-tile-tag">{a.moodCategory}</span>
-            </span>
-            <span className="r-tile-body">
-              <span className="r-tile-title" style={{ fontFamily: SERIF }}>{a.title}</span>
-              <span className="r-tile-meta">{a.trackCount} pieces</span>
-            </span>
-          </button>
-        ))}
-      </div>
     </div>
   );
 }

@@ -5,14 +5,14 @@
  * button or slider with a name.
  */
 import { useEffect, useState } from 'react';
-import { Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2 } from 'lucide-react';
 import { TideLine } from './TideLine';
 import { useEngine } from '../audio/EngineContext';
 import { useSignal } from '../signal/SignalContext';
 import { fmtDuration, trackMeta } from '../ui/primitives';
 import { SERIF } from '../ui/type';
 
-const SHORT_SOURCE = { recorded: 'Recorded', simulated: 'Simulated', manual: 'Manual', headset: 'Headset', 'headset-sim': 'Simulated headset' };
+const SHORT_SOURCE = { recorded: 'Sample recording', simulated: 'Simulation', manual: 'Dial', headset: 'Headset', 'headset-sim': 'Simulated headset' };
 const MODE_TITLES = { sequential: 'Play in order', loop: 'Repeat this track', shuffle: 'Shuffle' };
 
 /** The real output waveform from the engine, not a decoration. */
@@ -39,16 +39,21 @@ export function PlayerBar({
     localStorage.setItem('resonaite_volume', String(volume));
   }, [audioRef, volume]);
 
+  const [expanded, setExpanded] = useState(false);
   const total = dur || currentTrack?.durationSeconds || 0;
   const ModeIcon = playMode === 'loop' ? Repeat1 : playMode === 'shuffle' ? Shuffle : Repeat;
   const modLabel = engine.active ? `${engine.preset.name} ${engine.preset.rateHz} Hz${engine.bypass ? ', bypassed' : ''}${engine.exaggerate ? ', ×4' : ''}` : 'Modulation off';
 
   return (
-    <div className="r-player" role="region" aria-label="Player"
+    <div className="r-player" role="region" aria-label="Player" data-expanded={expanded ? 'true' : undefined}
       style={{ background: theme.colors.bg1, borderColor: theme.colors.glassBorder }}>
       <div className="r-player-inner">
         <div className="r-player-track">
-          <p className="r-player-title" style={{ fontFamily: SERIF }}>{currentTrack ? currentTrack.title : 'Nothing playing'}</p>
+          <p className="r-player-title" style={{ fontFamily: SERIF }}>
+            {currentTrack ? currentTrack.title : 'Nothing playing'}
+            <button type="button" className="r-player-more" aria-expanded={expanded} aria-label={expanded ? 'Hide mode and signal' : 'Show mode and signal'}
+              onClick={() => setExpanded((e) => !e)}>{expanded ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</button>
+          </p>
           <p className="r-player-meta" style={{ color: theme.colors.textDim }}>
             {currentTrack ? trackMeta(currentTrack) : 'Press play to start the library from the top.'}
           </p>

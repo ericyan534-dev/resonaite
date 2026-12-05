@@ -19,11 +19,11 @@ const STORE = 'resonaite:signal';
 const HISTORY = 60;
 
 const LABELS = {
-  recorded: 'Simulated session, recorded',
-  simulated: 'Simulated, live in this page',
-  manual: 'Manual: you set the input',
-  headset: 'MindWave headset, live',
-  'headset-sim': 'Simulated headset, serial stream',
+  recorded: 'Sample recording',
+  simulated: 'Simulation',
+  manual: 'Dial',
+  headset: 'Headset',
+  'headset-sim': 'Simulated headset',
 };
 
 function loadSaved() {
@@ -145,7 +145,7 @@ export function SignalProvider({ children }) {
       } else {
         await src.start(onEvent);
         running.current = src;
-        if (src instanceof RecordedSource) setState((s) => ({ ...s, label: src.label }));
+        // The source keeps its one name everywhere, whatever the file calls itself.
       }
       if (!id.startsWith('headset')) persist({ sourceId: id });
       return true;

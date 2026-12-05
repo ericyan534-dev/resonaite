@@ -10,7 +10,6 @@ import { apiJson, ApiError } from '../api';
 import { useData } from '../data/DataContext';
 import { Panel, PrimaryButton, SectionTitle, TrackList } from '../ui/primitives';
 import { SERIF } from '../ui/type';
-import { coverBackground } from '../scene/stills';
 
 const KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'].flatMap((k) => [`${k} Major`, `${k} Minor`]);
 const MAX = 400;
@@ -83,6 +82,7 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
   const go = async (e) => {
     e.preventDefault();
     setError('');
+    if (!prompt.trim()) { setError('Describe the music first, in a few words.'); return; }
     const body = { prompt: prompt.trim(), mode, enhance };
     if (mode === 'advanced') Object.assign(body, { bpm, key: musKey, negativePrompt: avoid.trim() });
     try {
@@ -102,16 +102,16 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
 
   return (
     <div className="r-main r-narrow">
-      <header className="r-banner" style={{ background: `linear-gradient(90deg, rgba(3,8,6,0.86), rgba(3,8,6,0.55) 55%, rgba(3,8,6,0.2) 85%), ${coverBackground(theme, 'focus', theme.colors.bg3, { width: 960, height: 300 }, 6.4)}` }}>
-        <p className="r-eyebrow r-on-scene">Create</p>
-        <h1 className="r-h1 r-on-scene-title" style={{ fontFamily: SERIF }}>Make a piece from a few words</h1>
-        <p className="r-on-scene">An instrumental of two to four minutes, saved to your library and ready for sessions.</p>
+      <header className="r-arrival r-arrival-sm">
+        <p className="r-eyebrow">Create</p>
+        <h1 className="r-display" style={{ fontFamily: SERIF }}>Make a piece from a few words</h1>
+        <p className="r-lede">An instrumental of two to four minutes, kept in your library and ready for sessions. {quota && quota.enabled && !blocked ? `${left} ${left === 1 ? 'piece' : 'pieces'} left today.` : ''}</p>
       </header>
 
       <Panel theme={theme} as="form" onSubmit={go} className="r-create">
         <label className="r-field r-field-big">Describe the music
           <textarea className="r-input" rows={3} maxLength={MAX} value={prompt} onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Warm piano and soft strings for reading late at night" />
+            placeholder="For example: warm piano and soft strings, for reading late" />
           <span className="r-field-count">{prompt.length} / {MAX}</span>
         </label>
 
@@ -146,7 +146,7 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
         {error && <p className="r-error" role="alert">{error}</p>}
 
         <div className="r-create-go">
-          <PrimaryButton theme={theme} type="submit" disabled={busy || blocked || !prompt.trim()}>
+          <PrimaryButton theme={theme} type="submit" disabled={busy || blocked}>
             <Sparkles size={18} aria-hidden="true" />
             {busy ? 'Making your piece…' : 'Make the piece'}
           </PrimaryButton>

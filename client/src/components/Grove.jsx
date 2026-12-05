@@ -148,15 +148,13 @@ export function Grove({ theme, tracks, library, currentId, playing, onPlay }) {
     return null;
   };
 
-  const saved = tracks.filter((t) => library.has(t.id)).length;
   return (
     <figure className="r-grove">
       <canvas ref={ref} aria-hidden="true" style={{ cursor: hover ? 'pointer' : 'default' }}
         onMouseMove={(e) => setHover(hit(e)?.id ?? null)} onMouseLeave={() => setHover(null)}
         onClick={(e) => { const t = hit(e); if (t) onPlay(t, tracks); }} />
-      <figcaption className="r-note">
-        Every piece as a tree, by mode: taller is longer, in leaf if saved ({saved} of {tracks.length}), a light at the tip if liked.
-        The one that sways is playing, with the pulse.
+      <figcaption className="r-key">
+        <span>Taller · longer</span><span>In leaf · saved</span><span>Lit tip · liked</span><span>Swaying · playing</span>
       </figcaption>
     </figure>
   );

@@ -9,7 +9,8 @@ import { THEMES } from './theme/themes';
 import { SignalProvider, useSignal } from './signal/SignalContext';
 import { EngineProvider, useEngine } from './audio/EngineContext';
 import { DataProvider, useData } from './data/DataContext';
-import { WorldBackdrop, useSky } from './scene/WorldBackdrop';
+import { useSky } from './scene/WorldBackdrop';
+import { LivingScene } from './scene/LivingScene';
 import { Mark } from './components/Mark';
 import { Dock } from './components/Dock';
 import { PlayerBar } from './components/PlayerBar';
@@ -27,6 +28,21 @@ import { AlbumPage, PlaylistPage } from './screens/Collections';
 import { Settings } from './screens/Settings';
 
 const SPEEDS = [0.75, 1, 1.25, 1.5];
+
+/**
+ * Where each page stands in the one landscape: how far along the shore (pan)
+ * and how much sky against water (horizon). Moving between pages moves the view.
+ */
+const CAMERA = {
+  entry: { pan: 0, horizon: 0.3 },
+  home: { pan: 0.35, horizon: 0.34 },
+  session: { pan: 1.2, horizon: 0.36 },
+  generate: { pan: 2.4, horizon: 0.24 },
+  library: { pan: 3.5, horizon: 0.38 },
+  album: { pan: 3.9, horizon: 0.36 },
+  playlist: { pan: 3.9, horizon: 0.36 },
+  settings: { pan: 4.8, horizon: 0.44 },
+};
 const PLAY_MODES = ['sequential', 'loop', 'shuffle'];
 
 function Shell() {
@@ -274,7 +290,10 @@ function Shell() {
 
   return (
     <div ref={appRef} className="r-app" style={cssVars}>
-      <WorldBackdrop theme={theme} />
+      {/* The place itself: one landscape behind every screen, which the camera travels across. */}
+      <LivingScene theme={theme} variant="stage" playing={playing || sessionActive} camera={CAMERA[screen === 'app' ? page : 'entry'] || CAMERA.home}
+        growth={Math.min(1, (data.stats?.totalSeconds || 0) / (300 * 60))} />
+      <div className={`r-veil r-veil-${screen === 'app' ? page : 'entry'}`} aria-hidden="true" />
       {screen === 'loading' && <p className="r-entry" style={{ color: theme.colors.textDim }}>Opening…</p>}
       {screen === 'entry' && <Entry theme={theme} onEnter={onEnter} onUnlockAudio={() => { void engine.ensureAudio().catch(() => {}); }} />}
 
@@ -334,7 +353,8 @@ function Shell() {
                 onOpenSessions={() => go('session')} onOpenLibrary={() => go('library')} />}
               <div hidden={page !== 'session'}>
                 <Session theme={theme} initialConfig={sessionConfig} notify={notify} onActiveChange={setSessionActive} onConnectHeadset={openHeadset}
-                  onPausedMain={() => audioRef.current.pause()} registerSessionControls={(c) => { sessionControls.current = c; }} />
+                  onPausedMain={() => audioRef.current.pause()} registerSessionControls={(c) => { sessionControls.current = c; }}
+                  onEnded={(t) => { if (t && (!current || current.id !== t.id)) { audioRef.current.src = t.streamUrl; setCurrent(t); } }} />
               </div>
               {(page === 'generate' || gen === 'generating') && (
                 <div hidden={page !== 'generate'}>

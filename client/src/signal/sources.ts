@@ -21,7 +21,7 @@ export interface SignalSource {
 /** Replays a stored band-power recording at one frame per second, looping. */
 export class RecordedSource implements SignalSource {
   readonly id = 'recorded' as const;
-  label = 'Recorded session';
+  label = 'Sample recording';
   private timer: number | undefined;
   private session: SessionFile | null = null;
   private i = 0;
@@ -65,7 +65,7 @@ export class RecordedSource implements SignalSource {
 /** The simulator, running live in the page with a fresh seed each time. */
 export class SimulatedSource implements SignalSource {
   readonly id = 'simulated' as const;
-  readonly label = 'Simulated, live in this page';
+  readonly label = 'Simulation';
   private timer: number | undefined;
 
   async start(emit: (e: SourceEvent) => void): Promise<void> {
@@ -83,7 +83,7 @@ export class SimulatedSource implements SignalSource {
 /** No signal at all: the visitor sets the control input with the dial. */
 export class ManualSource implements SignalSource {
   readonly id = 'manual' as const;
-  readonly label = 'Manual: you set the input';
+  readonly label = 'Dial';
   async start(): Promise<void> {}
   stop(): void {}
 }

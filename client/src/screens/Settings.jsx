@@ -15,7 +15,8 @@ import { MODE_IDS, PRESETS } from '../engine/presets';
 import { BackLink, GhostButton, Panel, PageTitle, PrimaryButton, SectionTitle } from '../ui/primitives';
 import { SERIF } from '../ui/type';
 import { coverBackground, THEME_HOUR } from '../scene/stills';
-import { hourNow } from '../scene/LivingScene';
+import { useStillScene } from '../scene/LivingScene';
+import { usePrefersReducedMotion } from '../ui/hooks';
 
 const fmtMinutes = (s) => (s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`);
 
@@ -192,12 +193,12 @@ function HowItWorks({ theme, onBack }) {
       <BackLink theme={theme} onClick={onBack}>Settings</BackLink>
       <PageTitle theme={theme} title="How it works" />
       <ol className="r-steps-short">
-        <li><strong>The music plays as it is.</strong> Alongside it, the engine copies the music’s middle band.</li>
-        <li><strong>That band is swung up and down</strong> 18, 10 or 2 times a second, depending on the mode.</li>
-        <li><strong>A signal sets how deep the swing goes.</strong> A headset, a recording, a simulation or a dial; the app always says which.</li>
-        <li><strong>The scenes show it.</strong> The water moves with the swing, the trees with the signal, the light with the music.</li>
+        <li><strong>The music plays as it is,</strong> and a copy of its middle swings up and down 18, 10 or 2 times a second.</li>
+        <li><strong>A signal sets how deep the swing goes:</strong> a headset, the sample recording, the simulation or a dial.</li>
+        <li><strong>The place answers:</strong> the water moves with the swing, the trees with the signal, the light with the music.</li>
       </ol>
-      <p className="r-note">The rest of this page gives the numbers behind each step.</p>
+      <details className="r-disclose r-details-long">
+        <summary>The numbers behind each step</summary>
       <h2 className="r-h2" style={{ fontFamily: SERIF }}>The engine</h2>
       <p>
         The music plays unchanged. Alongside it, two high-pass and two low-pass filters cut out its middle band (150 to 3,000 Hz
@@ -270,6 +271,7 @@ function HowItWorks({ theme, onBack }) {
         The presets are named after the EEG bands their rates fall in: 2 Hz is in delta, 10 Hz in alpha, 18 Hz in beta. The modulation
         panel shows what each one does to the sound.
       </p>
+      </details>
     </div>
   );
 }
@@ -278,6 +280,8 @@ export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, n
   const [sub, setSub] = useState('main');
   const signal = useSignal();
   const engine = useEngine();
+  const [still, toggleStill] = useStillScene();
+  const reduced = usePrefersReducedMotion();
   if (sub === 'account') return <Account theme={theme} user={user} onUserUpdate={onUserUpdate} onBack={() => setSub('main')} />;
   if (sub === 'about') return <About theme={theme} onBack={() => setSub('main')} />;
   if (sub === 'how') return <HowItWorks theme={theme} onBack={() => setSub('main')} />;
@@ -285,10 +289,8 @@ export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, n
 
   return (
     <div className="r-main r-narrow">
-      <header className="r-banner" style={{ background: `linear-gradient(90deg, rgba(3,8,6,0.84), rgba(3,8,6,0.5) 55%, rgba(3,8,6,0.15) 85%), ${coverBackground(theme, 'focus', theme.colors.bg3, { width: 960, height: 300 }, Math.round(hourNow() * 4) / 4)}` }}>
-        <p className="r-eyebrow r-on-scene">{theme.name}, now</p>
-        <h1 className="r-h1 r-on-scene-title" style={{ fontFamily: SERIF }}>Settings</h1>
-        <p className="r-on-scene">How Resonaite looks, what steers the engine, and your account.</p>
+      <header className="r-arrival r-arrival-sm">
+        <h1 className="r-display" style={{ fontFamily: SERIF }}>Settings</h1>
       </header>
 
       <Panel theme={theme} className="r-account-card">
@@ -302,8 +304,8 @@ export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, n
           : <GhostButton theme={theme} onClick={() => setSub('account')}>Manage</GhostButton>}
       </Panel>
 
-      <SectionTitle theme={theme}>World</SectionTitle>
-      <p className="r-note r-section-note">Each world is a place with its own light. Its sky follows the clock on this device, so it changes through the day.</p>
+      <SectionTitle theme={theme}>Place</SectionTitle>
+      <p className="r-note r-section-note">Where you listen. The sky follows the clock on this device.</p>
       <div className="r-themes" role="radiogroup" aria-label="World">
         {Object.values(THEMES).map((t) => (
           <button key={t.id} type="button" role="radio" aria-checked={t.id === themeKey} className="r-theme" onClick={() => onThemeChange(t.id)}>
@@ -349,6 +351,20 @@ export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, n
           </span>
           <button type="button" role="switch" aria-checked={notify} aria-label="Tell me when a break or session ends" className="r-switch" onClick={onNotify}
             style={{ background: notify ? theme.colors.accent : theme.colors.glassBorder }}>
+            <span className="r-switch-knob" />
+          </button>
+        </div>
+      </div>
+
+      <SectionTitle theme={theme}>Motion</SectionTitle>
+      <div className="r-setlist">
+        <div className="r-setrow">
+          <span>
+            <span className="r-switch-label">Moving scenes</span>
+            <span className="r-note">{reduced ? 'Your device asks for reduced motion, so the places are painted once and stay still.' : 'Off, the places are painted once and stay still; the music is unchanged.'}</span>
+          </span>
+          <button type="button" role="switch" aria-checked={!still && !reduced} disabled={reduced} aria-label="Moving scenes" className="r-switch" onClick={toggleStill}
+            style={{ background: !still && !reduced ? theme.colors.accent : theme.colors.glassBorder }}>
             <span className="r-switch-knob" />
           </button>
         </div>

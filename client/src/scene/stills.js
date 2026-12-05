@@ -15,3 +15,16 @@ export function coverBackground(theme, mode, fallback, size = { width: 360, heig
   const url = typeof document === 'undefined' ? '' : paintStill(theme, { mode: m in MODE_HOUR ? m : 'focus', hour: hour ?? MODE_HOUR[m] ?? 9, ...size });
   return url ? `center / cover no-repeat url(${url}), ${fallback}` : fallback;
 }
+
+/**
+ * Each album lives in a place of its own, so covers can be told apart:
+ * Focus by the snow lake in the morning, Relax on the headland at dusk,
+ * Sleep among the dunes at night.
+ */
+export const MODE_WORLD = { focus: 'mountain', relax: 'ocean', sleep: 'desert' };
+
+export function albumCover(themes, mode, fallback, size = { width: 360, height: 360 }) {
+  const m = (mode || 'focus').toLowerCase();
+  const world = themes[MODE_WORLD[m] || 'forest'];
+  return coverBackground(world, m, fallback, size);
+}

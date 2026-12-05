@@ -34,7 +34,7 @@ uniform vec2 uRes;
 uniform float uWorld;
 uniform vec3 uTop, uHorizon, uBodyColor, uFar, uMid, uNear, uAccent, uWater, uGlow;
 uniform vec2 uBody;
-uniform float uDaylight, uWarmth, uSwell, uPhase, uWind, uWindPhase, uLight, uMist, uHorizonY;
+uniform float uDaylight, uWarmth, uSwell, uPhase, uWind, uWindPhase, uLight, uMist, uHorizonY, uPan, uGrowth;
 
 #ifdef HQ
 #define OCT 5
@@ -44,6 +44,7 @@ uniform float uDaylight, uWarmth, uSwell, uPhase, uWind, uWindPhase, uLight, uMi
 
 float PX;
 float ASP;
+float XS; // position across the screen, 0..1, which the camera's pan does not move
 
 // 1 below an edge, 0 above it, with a soft step of width w.
 float below(float edge, float w, float v) { return 1.0 - smoothstep(edge - w, edge + w, v); }
@@ -72,9 +73,10 @@ float firs(float x, float y, float density, float hmin, float hvar, float sway, 
     float r2 = hash(id * 2.71 + seed);
     float r3 = hash(id * 3.97 + seed);
     float H = hmin + hvar * r1 * r1;
-    float cxw = (id + 0.5) / density / aspect;
+    float cxw = ((id + 0.5) / density - uPan) / aspect;
     // On the near bank, trees stand only toward the edges, thinning toward the open water.
-    if (sides > 0.5) H *= clamp(max(1.0 - smoothstep(0.08, 0.3, cxw), smoothstep(0.72, 0.94, cxw)) * 1.2 - 0.2 * r3, 0.0, 1.0);
+    // The near bank: trees toward the edges, and more of them, reaching inward, as listening time grows.
+    if (sides > 0.5) H *= clamp(max(1.0 - smoothstep(0.08 + 0.14 * uGrowth, 0.3 + 0.16 * uGrowth, cxw), smoothstep(0.72 - 0.16 * uGrowth, 0.94 - 0.12 * uGrowth, cxw)) * 1.2 - 0.2 * r3, 0.0, 1.0);
     float t = y / max(H, 0.0001);
     if (H > 0.01 && t > -0.02 && t < 1.0) {
       float center = id + 0.5 + (r2 - 0.5) * 0.9 + sway * t * t * density;
@@ -86,7 +88,7 @@ float firs(float x, float y, float density, float hmin, float hvar, float sway, 
       float ph = t * tiers + r1 * 3.0 + 0.6 * noise(t * 9.0 + id * 5.0 + side * 11.0);
       float droop = pow(fract(ph), 0.55);
       float body = pow(1.0 - t, 0.95);
-      float ragged = 0.86 + 0.26 * noise(t * 32.0 + id * 13.0 + side * 29.0);
+      float ragged = sides > 0.5 ? 0.9 + 0.16 * noise(t * 13.0 + id * 13.0 + side * 29.0) : 0.86 + 0.26 * noise(t * 32.0 + id * 13.0 + side * 29.0);
       float hw = W * body * (0.55 + 0.45 * droop) * ragged;
       hw = max(hw, t < 0.08 ? 0.035 : 0.0);
       cover = max(cover, below(hw, aa, abs(cx - center)));
@@ -123,7 +125,7 @@ float landHeight(float x, float k) {
   float s = 11.0 + k * 29.0;
   if (uWorld < 1.5) {
     // Coast: a low island far out, a headland on the left, cliffs on the right close by.
-    float xn = x / ASP;
+    float xn = XS;
     // Far capes receding on the right, a rounded headland on the left,
     // a high cliff close by on the right, and a sea stack off its foot.
     if (k < 0.5) return 0.055 * smoothstep(0.42, 0.72, xn) * (0.75 + 0.25 * fbm(x * 3.0 + s)) - 0.002;
@@ -163,7 +165,8 @@ vec3 airColor(float x, float y, vec2 bp) {
 }
 
 // Everything above the water line.
-vec3 above(float x, float y, float aspect, float hy, vec2 bp, bool reflected) {
+vec3 above(float xIn, float y, float aspect, float hy, vec2 bp, bool reflected) {
+  float x = xIn;
   float sky = clamp((y - hy) / (1.0 - hy), 0.0, 1.0);
   vec3 air = airColor(x, y, bp);
   vec3 col = mix(air, uTop, pow(sky, 0.65));
@@ -176,7 +179,7 @@ vec3 above(float x, float y, float aspect, float hy, vec2 bp, bool reflected) {
   // Stars, only in the dark and fading into the horizon's glow; they mark the hour, not the music.
   float night = 1.0 - smoothstep(0.0, 0.3, uDaylight);
   if (night > 0.01 && !reflected) {
-    vec2 g = vec2(x, y) * 180.0;
+    vec2 g = vec2(x - uPan, y) * 180.0;
     vec2 cell = floor(g);
     float h = hash2(cell);
     float sd = length(fract(g) - 0.5 - (vec2(hash2(cell + 3.1), hash2(cell + 7.7)) - 0.5) * 0.6);
@@ -186,13 +189,13 @@ vec3 above(float x, float y, float aspect, float hy, vec2 bp, bool reflected) {
 
   // The sun or the moon.
   float disc = below(0.0235, 0.0025, d);
-  if (!reflected) col = mix(col, uBodyColor * (1.0 + 0.2 * uDaylight), disc);
+  if (!reflected) col = mix(col, max(col, uBodyColor * 1.25 + 0.12), disc);
 
 #ifdef HQ
   // Thin cloud, a few streaks high up, lit on the side toward the sun; it drifts with the signal's wind.
   float band = smoothstep(hy + 0.12, hy + 0.35, y) * (1.0 - smoothstep(0.82, 1.0, y));
   if (band > 0.0) {
-    vec2 cp = vec2(x * 1.1 + uWindPhase * 0.01, y * 7.0);
+    vec2 cp = vec2((x - uPan * 0.85) * 1.1 + uWindPhase * 0.01, y * 7.0);
     float c = fbm2(cp) * 0.75 + fbm2(cp * 2.3 + 4.0) * 0.25;
     float cov = smoothstep(0.55, 0.78, c) * band * 0.55;
     float lit = exp(-abs(x - bp.x) * 0.9) * (0.4 + 0.6 * uWarmth) + 0.25 * uDaylight;
@@ -204,9 +207,11 @@ vec3 above(float x, float y, float aspect, float hy, vec2 bp, bool reflected) {
 
   // Rows of land, far to near. Each row is lit by the day, rimmed toward the sun,
   // and veiled by the air in proportion to its distance.
-  float lightLevel = 0.32 + 0.68 * uDaylight;
+  float lightLevel = 0.4 + 0.6 * uDaylight;
   for (int i = 0; i < 4; i++) {
     float k = float(i);
+    // Far rows move less than near ones as the view travels: parallax.
+    float x = xIn - uPan * (i == 0 ? 0.75 : i == 1 ? 0.5 : i == 2 ? 0.25 : 0.0);
     float haze = i == 0 ? 0.68 : i == 1 ? 0.46 : i == 2 ? 0.24 : 0.06;
     if (uWorld > 1.5 && uWorld < 2.5) haze = i == 0 ? 0.74 : i == 1 ? 0.34 : i == 2 ? 0.2 : 0.06;
     if (uWorld > 0.5 && uWorld < 1.5) haze = i == 0 ? 0.62 : i == 1 ? 0.36 : i == 2 ? 0.12 : 0.1;
@@ -240,7 +245,7 @@ vec3 above(float x, float y, float aspect, float hy, vec2 bp, bool reflected) {
       rim = cover * smoothstep(top - 0.006, top, y);
       if (uWorld > 0.5 && uWorld < 1.5 && i == 2) {
         // Cliff face: strata and cracks, a green cap of turf along the top.
-        lc *= 0.86 + 0.1 * sin(y * 380.0 + noise(x * 30.0) * 4.0) + 0.1 * (noise2(vec2(x * 90.0, y * 12.0)) - 0.5);
+        lc *= 0.9 + 0.14 * (noise2(vec2(x * 40.0, y * 30.0)) - 0.5) + 0.08 * (noise2(vec2(x * 7.0, y * 5.0)) - 0.5);
         lc = mix(lc, uAccent * 0.45, smoothstep(top - 0.012, top - 0.004, y) * 0.8);
       }
       if (uWorld > 1.5 && uWorld < 2.5) {
@@ -248,7 +253,7 @@ vec3 above(float x, float y, float aspect, float hy, vec2 bp, bool reflected) {
         // gullies run down the rock.
         float gully = noise2(vec2(x * 38.0, y * 26.0)) * 0.6 + noise2(vec2(x * 9.0 - y * 6.0, y * 14.0)) * 0.4;
         lc = mix(lc, vec3(0.3, 0.34, 0.42), 0.55);
-        shade = (i == 1 ? 0.8 * facing(x, k, bp) * exp(-(top - y) * 5.0) : 0.0) + 0.22 * (gully - 0.5);
+        shade = (i == 1 ? 0.5 * smoothstep(base, top, y) - 0.15 : 0.0) + 0.22 * (gully - 0.5);
         if (i <= 1) {
           // Snow above a ragged line, blue in shadow and warm where the sun reaches it.
           // Snow lies only high up, its lower edge ragged and pulled down along the gullies.
@@ -288,10 +293,11 @@ void main() {
   ASP = uRes.x / uRes.y;
   vec2 uv = gl_FragCoord.xy / uRes;
   float aspect = uRes.x / uRes.y;
-  float x = uv.x * aspect;
+  XS = uv.x;
+  float x = uv.x * aspect + uPan;
   float y = uv.y;
   float hy = uHorizonY;
-  vec2 bp = vec2(uBody.x * aspect, hy + uBody.y * (1.0 - hy));
+  vec2 bp = vec2(uBody.x * aspect + uPan, hy + uBody.y * (1.0 - hy));
   vec3 col;
 
   if (y >= hy) {
@@ -300,11 +306,21 @@ void main() {
     float depth = (hy - y) / hy;
     if (uWorld > 2.5) {
       // Sand: wind ripples that drift with the pulse, lit on one side, darker near the viewer.
-      float rip = sin(y * 180.0 / (0.25 + depth) + x * 5.0 + 3.0 * noise2(vec2(x * 3.0, y * 8.0)) + uPhase * 0.5) * (0.3 + 0.7 * noise2(vec2(x * 1.5, y * 4.0)));
-      vec3 sand = mix(mix(uMid, uFar, 0.35), vec3(0.78, 0.55, 0.36), 0.45) * (0.32 + 0.55 * uDaylight) + uGlow * 0.18 * uWarmth;
+      // Open sand, then a near dune across the foreground with its crest catching the light.
+      vec3 sand = mix(mix(uMid, uFar, 0.35), vec3(0.78, 0.55, 0.36), 0.45) * (0.36 + 0.55 * uDaylight) + uGlow * 0.18 * uWarmth;
       float drift = noise2(vec2(x * 2.0, y * 5.0));
-      col = sand * (0.88 + 0.1 * rip * (0.5 + uSwell) + 0.12 * drift) * (1.0 - depth * 0.55);
-      col = mix(col, airColor(x, hy, bp), 0.35 * (1.0 - smoothstep(0.0, 0.3, depth)));
+      float rip = sin(y * 140.0 / (0.3 + depth) + x * 4.0 + 4.0 * noise2(vec2(x * 2.5, y * 6.0)) + uPhase * 0.5);
+      col = sand * (0.9 + 0.05 * rip * smoothstep(0.2, 0.8, depth) * (0.5 + uSwell) + 0.1 * drift) * (1.0 - depth * 0.35);
+      col = mix(col, airColor(x, hy, bp), 0.4 * (1.0 - smoothstep(0.0, 0.25, depth)));
+      float crest = hy * (0.52 + 0.16 * sin(XS * 4.2 + 0.8) + 0.08 * fbm(x * 1.6 + 7.0));
+      if (y < crest) {
+        float under = (crest - y) / crest;
+        float toward = (uBody.x - XS) / (abs(uBody.x - XS) + 0.25);
+        float lit = 0.5 + 0.5 * cos(XS * 4.2 + 0.8) * toward;
+        vec3 dune = sand * (0.72 + 0.4 * lit * (1.0 - under)) * (1.0 - under * 0.45);
+        dune *= 0.94 + 0.08 * sin((y - crest) * 260.0 + x * 9.0 + 3.0 * noise2(vec2(x * 4.0, y * 9.0)));
+        col = mix(dune, uGlow + sand, exp(-(crest - y) * 900.0) * (0.25 + 0.45 * uWarmth));
+      }
     } else {
       float wave;
       if (uWorld > 0.5 && uWorld < 1.5) {
@@ -342,10 +358,20 @@ void main() {
       if (uWorld > 0.5 && uWorld < 1.5) {
         // Streaks on open sea, and surf breaking white at the foot of the cliff and the stack.
         col *= 0.96 + 0.08 * noise2(vec2(x * 3.0, y * 90.0 / (0.2 + depth)));
-        float xn = x / ASP;
+        float xn = XS;
         float rocks = smoothstep(0.75, 0.8, xn) + exp(-pow((xn - 0.69) / 0.03, 2.0));
         float surf = exp(-(hy - y) * 90.0) * rocks * (0.4 + 0.6 * noise2(vec2(x * 70.0, y * 300.0 + uPhase * 0.3)));
         col = mix(col, vec3(0.92, 0.95, 0.96) * (0.4 + 0.6 * uDaylight), clamp(surf * (0.5 + uSwell), 0.0, 0.85));
+        // A shelf of wet rock in the near left, and the tide line along its edge, which the swell washes.
+        float shelf = hy * (0.42 - 0.5 * smoothstep(0.0, 0.42, XS)) + 0.02 * fbm(x * 9.0);
+        if (y < shelf) {
+          vec3 rock = mix(uNear, uMid, 0.3) * (0.4 + 0.45 * uDaylight);
+          rock *= 0.85 + 0.25 * noise2(vec2(x * 30.0, y * 22.0));
+          rock += uGlow * 0.25 * exp(-(shelf - y) * 140.0);
+          col = rock;
+        }
+        float tide = exp(-abs(y - shelf - 0.006 - 0.006 * sin(uPhase)) * 260.0) * step(XS, 0.5);
+        col = mix(col, vec3(0.95, 0.97, 0.98) * (0.45 + 0.55 * uDaylight), clamp(tide * (0.35 + 0.5 * uSwell) * noise2(vec2(x * 50.0, uPhase * 0.2)), 0.0, 0.8));
       }
       col *= 1.0 - depth * 0.3;
     }

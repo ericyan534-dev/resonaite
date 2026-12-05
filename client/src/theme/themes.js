@@ -3,8 +3,8 @@ const PARTICLE_ALT = 'rgba(255,255,255,0.6)';
 
 export const THEMES = {
   forest: {
-    id: "forest", name: "Forest Dawn",
-    description: "Deep greens and early light.",
+    id: "forest", name: "Fir Lake",
+    description: "A still lake ringed with firs.",
     short: "Forest",
     colors: {
       bg1: "#060f08", bg2: "#0f2318", bg3: "#1B4332", bg4: "#2D6A4F",
@@ -17,8 +17,8 @@ export const THEMES = {
     bgArt: "M0,380 Q80,340 160,360 Q280,390 400,350 Q520,310 600,340 Q700,370 800,330 Q900,290 1000,320 L1000,400 L0,400Z",
   },
   ocean: {
-    id: "ocean", name: "Ocean Twilight",
-    description: "Dark blues and sea glass.",
+    id: "ocean", name: "Headland",
+    description: "Cliffs, a sea stack and open water.",
     short: "Ocean",
     colors: {
       bg1: "#060a14", bg2: "#0d1b2a", bg3: "#1b3050", bg4: "#264773",
@@ -31,8 +31,8 @@ export const THEMES = {
     bgArt: "M0,360 Q100,330 200,355 Q350,385 450,345 Q550,305 650,350 Q750,395 850,340 Q950,285 1000,350 L1000,400 L0,400Z",
   },
   mountain: {
-    id: "mountain", name: "Mountain Mist",
-    description: "Slate, mist and cold light.",
+    id: "mountain", name: "Snow Lake",
+    description: "Snow peaks above a mountain lake.",
     short: "Mountain",
     colors: {
       bg1: "#0a0c14", bg2: "#151825", bg3: "#232840", bg4: "#353b5c",
@@ -45,8 +45,8 @@ export const THEMES = {
     bgArt: "M0,370 L100,320 L200,350 L350,280 L450,310 L550,260 L650,300 L750,250 L850,290 L950,270 L1000,310 L1000,400 L0,400Z",
   },
   desert: {
-    id: "desert", name: "Desert Dusk",
-    description: "Amber, rose and dusk.",
+    id: "desert", name: "Dunes",
+    description: "Long dunes and flat-topped mesas.",
     short: "Desert",
     colors: {
       bg1: "#120a05", bg2: "#241408", bg3: "#402010", bg4: "#5c3a28",

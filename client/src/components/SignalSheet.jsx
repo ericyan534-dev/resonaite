@@ -15,13 +15,13 @@ import { Meadow } from './Meadow';
 import { PrimaryButton } from '../ui/primitives';
 
 const SOURCES = [
-  { id: 'recorded', name: 'Recorded', note: 'A stored band-power recording, replayed once a second.' },
-  { id: 'simulated', name: 'Simulated', note: 'The simulator, running live in this page.' },
-  { id: 'manual', name: 'Manual', note: 'You set the input with the dial.' },
+  { id: 'recorded', name: 'Sample recording', note: 'Twelve minutes of brain-signal readings, made by the simulation and replayed once a second.' },
+  { id: 'simulated', name: 'Simulation', note: 'Readings made up live in this page, drifting slowly as a real signal does.' },
+  { id: 'manual', name: 'Dial', note: 'You set the reading yourself with the dial.' },
 ];
 const NOTES = {
   ...Object.fromEntries(SOURCES.map((s) => [s.id, s.note])),
-  headset: 'A NeuroSky MindWave, read over Web Serial.',
+  headset: 'A NeuroSky MindWave, connected in this browser.',
   'headset-sim': 'A stand-in port sending the packets a MindWave sends, built from the simulator.',
 };
 
@@ -96,7 +96,7 @@ export function SignalSheet({ show, onClose, theme, onConnectHeadset }) {
             {signal.sourceId.startsWith('headset') ? 'Headset connection' : 'Connect a headset'}
           </PrimaryButton>
           <span className="r-note" style={{ margin: 0 }}>
-            {signal.headsetAvailable ? 'NeuroSky MindWave, through Web Serial in this browser.' : 'This browser has no Web Serial; Chrome and Edge on a computer have it. A simulated headset works anywhere.'}
+            {signal.headsetAvailable ? 'A NeuroSky MindWave can connect in this browser.' : 'This browser cannot connect a headset; Chrome and Edge on a computer can. A simulated headset works anywhere.'}
           </span>
         </div>
 

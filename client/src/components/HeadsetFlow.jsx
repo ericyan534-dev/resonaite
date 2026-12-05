@@ -116,7 +116,7 @@ export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
 
         {unsupported && (
           <div className="r-flow-body">
-            <p>A headset is read over Web Serial, which Chrome and Edge offer on a computer, and recent Chrome on Android. This browser does not, so the app cannot open the headset’s port here.</p>
+            <p>Chrome and Edge on a computer, and recent Chrome on Android, can talk to a headset. This browser cannot, so the headset cannot connect here.</p>
             <p>You can still drive the engine with the recorded session, the live simulation or the dial, or walk through the pairing with a simulated headset that sends the same packets a MindWave does.</p>
             <div className="r-flow-actions">
               <PrimaryButton theme={theme} onClick={useSimulated}>Try a simulated headset</PrimaryButton>
@@ -139,9 +139,20 @@ export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
         {!unsupported && step === 1 && (
           <div className="r-flow-body">
             {simulated
-              ? <p>The browser’s port chooser is replaced by a stand-in port that sends ThinkGear packets built from the simulator, at 57,600 baud, the way a paired headset does.</p>
-              : <p>Your browser will list the serial ports it can see. Choose the one for the headset: on a Mac it is usually named <code>cu.MindWaveMobile</code>, on Windows a COM port. The app reads it at 57,600 baud.</p>}
+              ? <p>A stand-in headset sends the same kind of readings a MindWave does, so every step works as it would.</p>
+              : <p>Your browser lists what it can connect to. Choose the headset: on a Mac it is usually called <code>cu.MindWaveMobile</code>, on Windows a COM port.</p>}
             {error && <p className="r-error" role="alert">{error}</p>}
+            {!simulated && (
+              <details className="r-disclose">
+                <summary>Not finding it?</summary>
+                <ul className="r-tips">
+                  <li>Switch the headset on; its light should be blue. Charge it if it is red.</li>
+                  <li>Pair it first: on a Mac in System Settings, Bluetooth; on Windows in Settings, Bluetooth, Add a device. It appears as “MindWave Mobile”.</li>
+                  <li>With the USB dongle, plug it in before choosing.</li>
+                  <li>Close any other app that is using the headset, then choose again.</li>
+                </ul>
+              </details>
+            )}
             <div className="r-flow-actions">
               <PrimaryButton theme={theme} onClick={choose}>{simulated ? 'Open the simulated port' : 'Choose the port'}</PrimaryButton>
               <GhostButton theme={theme} onClick={() => setStep(simulated ? 1 : 0)} disabled={simulated}>Back</GhostButton>
