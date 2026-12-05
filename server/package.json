@@ -6,7 +6,6 @@
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
     "seed": "node db/seed.js",
-    "init-db": "node db/init.js",
     "gcs:upload": "node scripts/gcs-upload.js",
     "gcs:upload:dry": "node scripts/gcs-upload.js --dry-run",
     "gcs:list": "node scripts/gcs-upload.js --list",
