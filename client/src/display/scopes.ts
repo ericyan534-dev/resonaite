@@ -1,10 +1,10 @@
-import { curveAt } from './control/law';
-import type { ControlLawSpec } from './engine/presets';
-import type { ModulationSpectrum } from './engine/analysis';
-import { BAND_NAMES, type BandPowers } from './signal/thinkgear';
+import { curveAt } from '../control/law';
+import type { ControlLawSpec } from '../engine/presets';
+import type { ModulationSpectrum } from '../engine/analysis';
+import { BAND_NAMES, type BandPowers } from '../signal/thinkgear';
 
-/** Colours of the display, read once from CSS custom properties. */
-interface Palette {
+/** Colours of the display; the app sets them from the current theme. */
+export interface Palette {
   bg: string;
   grid: string;
   axis: string;
@@ -16,19 +16,19 @@ interface Palette {
   alert: string;
 }
 
-let palette: Palette | null = null;
-function colours(): Palette {
-  if (palette) return palette;
-  const cs = getComputedStyle(document.documentElement);
-  const v = (n: string): string => cs.getPropertyValue(n).trim();
-  palette = {
-    bg: v('--screen'), grid: v('--screen-grid'), axis: v('--screen-axis'), label: v('--screen-label'),
-    trace: v('--trace'), traceFill: v('--trace-fill'), dim: v('--trace-dim'), marker: v('--marker'), alert: v('--alert'),
-  };
-  return palette;
+let palette: Palette = {
+  bg: '#060f08', grid: 'rgba(149,213,178,0.10)', axis: 'rgba(149,213,178,0.25)', label: 'rgba(232,245,233,0.72)',
+  trace: '#95D5B2', traceFill: 'rgba(149,213,178,0.16)', dim: 'rgba(232,245,233,0.38)', marker: '#f0c674', alert: '#ff8a70',
+};
+
+export function setPalette(p: Palette): void {
+  palette = p;
 }
 
+const colours = (): Palette => palette;
+
 const FONT = '500 12px "IBM Plex Sans", system-ui, sans-serif';
+
 
 /** A canvas that tracks its CSS size and device pixel ratio. */
 export class Scope {
@@ -192,7 +192,7 @@ export function drawBands(s: Scope, shares: BandPowers | null, highlight: Set<st
   const slot = (f.x1 - f.x0) / BAND_NAMES.length;
   g.font = FONT;
   g.textAlign = 'center';
-  BAND_NAMES.forEach((name, i) => {
+  BAND_NAMES.forEach((name: (typeof BAND_NAMES)[number], i: number) => {
     const cx = f.x0 + slot * (i + 0.5);
     const bw = Math.min(28, slot * 0.6);
     if (shares) {

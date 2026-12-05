@@ -9,6 +9,7 @@
  *
  * Uses requestAnimationFrame with organic noise for natural motion.
  */
+import { usePrefersReducedMotion } from '../ui/hooks';
 import { useRef, useEffect, useCallback } from 'react';
 
 // ─── Organic noise (simple value noise for jitter) ───
@@ -459,6 +460,7 @@ function desertScene(ctx, w, h, t, colors) {
 const sceneMap = { forest: forestScene, ocean: oceanScene, mountain: mountainScene, desert: desertScene };
 
 export default function BreakCanvas({ theme, style }) {
+  const reduced = usePrefersReducedMotion();
   const canvasRef = useRef(null);
   const animRef = useRef(null);
   const startRef = useRef(null);
@@ -477,15 +479,15 @@ export default function BreakCanvas({ theme, style }) {
     const w = rect.width;
     const h = rect.height;
     if (!startRef.current) startRef.current = performance.now();
-    const t = (performance.now() - startRef.current) / 1000;
+    const t = reduced ? 4 : (performance.now() - startRef.current) / 1000;
 
     ctx.clearRect(0, 0, w, h);
 
     const sceneFn = sceneMap[theme.id] || sceneMap.forest;
     sceneFn(ctx, w, h, t, theme.colors);
 
-    animRef.current = requestAnimationFrame(draw);
-  }, [theme]);
+    if (!reduced) animRef.current = requestAnimationFrame(draw);
+  }, [theme, reduced]);
 
   useEffect(() => {
     // Reset static particle state when theme changes
@@ -508,6 +510,7 @@ export default function BreakCanvas({ theme, style }) {
   return (
     <canvas
       ref={canvasRef}
+      aria-hidden="true"
       style={{
         width: '100%',
         maxWidth: 480,

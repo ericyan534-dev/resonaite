@@ -1,15 +1,16 @@
-import workletUrl from './engine/envelope.worklet.ts?worker&url';
-import { CimEngine, type EngineState } from './engine/cim';
-import { ENVELOPE_RATE } from './engine/analysis';
-import type { PresetSpec } from './engine/presets';
+import workletUrl from '../engine/envelope.worklet.ts?worker&url';
+import { CimEngine, type EngineState } from '../engine/cim';
+import { ENVELOPE_RATE } from '../engine/analysis';
+import type { PresetSpec } from '../engine/presets';
 
 /** Envelope history kept for the modulation spectrum: 1024 samples, 5.1 s. */
 export const ENVELOPE_HISTORY = 1024;
 
-class Ring {
+export class Ring {
   readonly data = new Float32Array(ENVELOPE_HISTORY);
   private i = 0;
   filled = 0;
+
   push(block: Float32Array): void {
     for (const v of block) {
       this.data[this.i] = v;
@@ -17,9 +18,15 @@ class Ring {
     }
     this.filled = Math.min(ENVELOPE_HISTORY, this.filled + block.length);
   }
+
   /** Oldest to newest, into out. */
   read(out: Float64Array): void {
     for (let k = 0; k < ENVELOPE_HISTORY; k++) out[k] = this.data[(this.i + k) % ENVELOPE_HISTORY] as number;
+  }
+
+  clear(): void {
+    this.data.fill(0);
+    this.filled = 0;
   }
 }
 
@@ -36,68 +43,83 @@ function bandChain(ctx: AudioContext, input: AudioNode): BiquadFilterNode[] {
 }
 
 /**
- * The live audio graph: an <audio> element through the CIM engine to the
- * speakers, plus the taps the display reads. Created inside the visitor's
- * first click, because browsers keep audio locked until a gesture.
+ * The app's one audio graph. Every <audio> element the app plays through
+ * (main player, session, break) is attached to the same input, so one CIM
+ * engine and one set of measurement taps serve all of them. Created inside
+ * the listener's first click, because browsers keep audio locked until then.
  */
 export class LiveAudio {
   readonly ctx: AudioContext;
   readonly engine: CimEngine;
   /** Applied modulation D·lfo(t), sampled for the band-gain trace. */
   readonly modAnalyser: AnalyserNode;
+  /** The final output, for the player's level trace. */
+  readonly outAnalyser: AnalyserNode;
   readonly before = new Ring();
   readonly after = new Ring();
   readonly envelopeRate = ENVELOPE_RATE;
+  private readonly input: GainNode;
   private readonly inputAnalyser: AnalyserNode;
-  private readonly volume: GainNode;
   private readonly bandBefore: BiquadFilterNode[];
   private readonly bandAfter: BiquadFilterNode[];
   private readonly rmsBuf: Float32Array<ArrayBuffer>;
+  private readonly sources = new WeakMap<HTMLMediaElement, MediaElementAudioSourceNode>();
   private organicTimer: number | undefined;
   private t0 = 0;
   private rmsAvg = 0;
   private rmsCount = 0;
   private prevRms = 0;
   private duck = 1;
+  worklet = false;
 
-  private constructor(ctx: AudioContext, el: HTMLAudioElement, initial: EngineState) {
+  private constructor(ctx: AudioContext, initial: EngineState) {
     this.ctx = ctx;
-    const src = ctx.createMediaElementSource(el);
-    this.volume = ctx.createGain();
-    this.volume.connect(ctx.destination);
-    this.engine = new CimEngine(ctx, src, this.volume, initial, 7);
+    this.input = ctx.createGain();
+    this.engine = new CimEngine(ctx, this.input, ctx.destination, initial, 7);
 
     this.modAnalyser = ctx.createAnalyser();
     this.modAnalyser.fftSize = 32768;
     this.engine.modulationTap.connect(this.modAnalyser);
 
+    this.outAnalyser = ctx.createAnalyser();
+    this.outAnalyser.fftSize = 2048;
+    this.engine.output.connect(this.outAnalyser);
+
     this.inputAnalyser = ctx.createAnalyser();
     this.inputAnalyser.fftSize = 2048;
     this.rmsBuf = new Float32Array(this.inputAnalyser.fftSize);
-    src.connect(this.inputAnalyser);
+    this.input.connect(this.inputAnalyser);
 
-    this.bandBefore = bandChain(ctx, src);
+    this.bandBefore = bandChain(ctx, this.input);
     this.bandAfter = bandChain(ctx, this.engine.output);
     this.setBand(initial.preset);
   }
 
-  static async create(el: HTMLAudioElement, initial: EngineState): Promise<LiveAudio> {
+  static async create(initial: EngineState): Promise<LiveAudio> {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new Ctx({ latencyHint: 'playback' });
     // iOS: play through the silent switch, as a music app does.
     const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
     if (session) session.type = 'playback';
-    const live = new LiveAudio(ctx, el, initial);
+    const live = new LiveAudio(ctx, initial);
     await live.attachWorklet();
     live.startOrganic();
     return live;
+  }
+
+  /** Route an <audio> element through the engine. Safe to call more than once. */
+  attach(el: HTMLMediaElement): void {
+    if (this.sources.has(el)) return;
+    const src = this.ctx.createMediaElementSource(el);
+    src.connect(this.input);
+    this.sources.set(el, src);
   }
 
   private async attachWorklet(): Promise<void> {
     try {
       await this.ctx.audioWorklet.addModule(workletUrl);
     } catch {
-      return; // The display falls back to the applied-modulation trace only.
+      return; // Without the worklet the display shows the applied gain only.
     }
     const node = new AudioWorkletNode(this.ctx, 'resonaite-envelope', {
       numberOfInputs: 2,
@@ -111,6 +133,7 @@ export class LiveAudio {
     node.port.onmessage = (e: MessageEvent<{ k: number; v: Float32Array }>) => {
       (e.data.k === 0 ? this.before : this.after).push(e.data.v);
     };
+    this.worklet = true;
   }
 
   setBand(p: PresetSpec): void {
@@ -118,10 +141,8 @@ export class LiveAudio {
     for (const chain of [this.bandBefore, this.bandAfter]) {
       chain.forEach((f, i) => f.frequency.setTargetAtTime(i < 2 ? p.band[0] : p.band[1], now, 0.05));
     }
-  }
-
-  setVolume(v: number): void {
-    this.volume.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
+    this.before.clear();
+    this.after.clear();
   }
 
   /** 20 Hz main-thread loop for the slow organic changes and music coupling. Allocates nothing. */

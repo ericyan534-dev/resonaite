@@ -1,0 +1,199 @@
+/**
+ * The brain-signal side of the app, in the browser. It replaces the old
+ * EEGContext, which needed a local Node bridge (npm run eeg) and showed
+ * "Bridge Not Running" to everyone else.
+ *
+ * Four sources, one at a time, always named on screen:
+ *   recorded   a stored band-power recording, replayed at 1 Hz
+ *   simulated  the simulator, running live in the page
+ *   manual     a dial the listener turns
+ *   headset    a NeuroSky MindWave over Web Serial (Chrome and Edge on a computer)
+ */
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { HeadsetSource, ManualSource, RecordedSource, SimulatedSource, webSerialAvailable } from './sources';
+import { Ema, deriveMetrics, signalQuality } from './metrics';
+import { PRESETS } from '../engine/presets';
+
+const SignalContext = createContext(null);
+const STORE = 'resonaite:signal';
+const HISTORY = 60;
+
+const LABELS = {
+  recorded: 'Simulated session, recorded',
+  simulated: 'Simulated, live in this page',
+  manual: 'Manual: you set the input',
+  headset: 'MindWave headset, live',
+};
+
+function loadSaved() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE) || '{}');
+    return {
+      sourceId: ['recorded', 'simulated', 'manual'].includes(s.sourceId) ? s.sourceId : 'recorded',
+      manual: s.manual && typeof s.manual === 'object' ? s.manual : {},
+    };
+  } catch {
+    return { sourceId: 'recorded', manual: {} };
+  }
+}
+
+const midOf = (mode) => {
+  const [lo, hi] = PRESETS[mode].control.range;
+  return Math.round(((lo + hi) / 2) * 100) / 100;
+};
+
+export function SignalProvider({ children }) {
+  const saved = useRef(loadSaved()).current;
+  const sources = useRef(null);
+  if (!sources.current) {
+    sources.current = {
+      recorded: new RecordedSource('/sessions/simulated-01.json'),
+      simulated: new SimulatedSource(),
+      manual: new ManualSource(),
+      headset: new HeadsetSource(),
+    };
+  }
+  const running = useRef(null);
+  const listeners = useRef(new Set());
+  const emas = useRef({ engagement: new Ema(5), alphaShare: new Ema(5), meditation: new Ema(5) });
+  const manualRef = useRef({ focus: midOf('focus'), relax: midOf('relax'), sleep: midOf('sleep'), ...saved.manual });
+
+  const [state, setState] = useState({
+    sourceId: saved.sourceId,
+    label: LABELS[saved.sourceId],
+    status: '',
+    quality: 'good',
+    frames: 0,
+    metrics: null,
+    shares: null,
+    attention: null,
+    meditationRaw: null,
+    history: [],
+    manual: manualRef.current,
+    position: 0,
+    length: 0,
+  });
+
+  const persist = useCallback((patch) => {
+    try {
+      const cur = JSON.parse(localStorage.getItem(STORE) || '{}');
+      localStorage.setItem(STORE, JSON.stringify({ ...cur, ...patch }));
+    } catch { /* private browsing */ }
+  }, []);
+
+  /** Listeners receive { metrics, quality, dt } once per frame (or per manual tick). */
+  const subscribe = useCallback((fn) => {
+    listeners.current.add(fn);
+    return () => listeners.current.delete(fn);
+  }, []);
+  const emit = useCallback((sample) => { for (const fn of listeners.current) fn(sample); }, []);
+
+  const onEvent = useCallback((e) => {
+    if (e.kind === 'status') { setState((s) => ({ ...s, status: e.text })); return; }
+    const f = e.frame;
+    const quality = signalQuality(f.poorSignal);
+    if (quality !== 'good') {
+      setState((s) => ({ ...s, quality, frames: s.frames + 1 }));
+      emit({ quality, metrics: null, dt: 1 });
+      return;
+    }
+    const m = deriveMetrics(f);
+    const smoothed = {
+      engagement: emas.current.engagement.update(m.engagement, 1),
+      alphaShare: emas.current.alphaShare.update(m.alphaShare, 1),
+      meditation: emas.current.meditation.update(m.meditation, 1),
+    };
+    const src = running.current;
+    setState((s) => ({
+      ...s,
+      quality,
+      frames: s.frames + 1,
+      metrics: smoothed,
+      shares: m.shares,
+      attention: f.attention,
+      meditationRaw: f.meditation,
+      history: [...s.history.slice(-(HISTORY - 1)), { t: f.t, bands: f.bands }],
+      position: src instanceof RecordedSource ? src.position : s.position,
+      length: src instanceof RecordedSource ? src.length : s.length,
+      status: s.sourceId === 'headset' ? '' : s.status,
+    }));
+    emit({ quality, metrics: smoothed, dt: 1 });
+  }, [emit]);
+
+  const manualTimer = useRef(null);
+  const stopCurrent = useCallback(() => {
+    window.clearInterval(manualTimer.current);
+    if (running.current) { running.current.stop(); running.current = null; }
+  }, []);
+
+  /** Switch source. The headset must be chosen from a click, since the browser asks for a port. */
+  const selectSource = useCallback(async (id) => {
+    stopCurrent();
+    for (const e of Object.values(emas.current)) e.reset();
+    setState((s) => ({ ...s, sourceId: id, label: LABELS[id], status: '', quality: 'good', metrics: null, shares: null, history: [], frames: 0 }));
+    const src = sources.current[id];
+    try {
+      if (id === 'manual') {
+        manualTimer.current = window.setInterval(() => emit({ quality: 'good', manual: true, dt: 0.25 }), 250);
+      } else {
+        await src.start(onEvent);
+        running.current = src;
+        if (src instanceof RecordedSource) setState((s) => ({ ...s, label: src.label }));
+      }
+      if (id !== 'headset') persist({ sourceId: id });
+      return true;
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      const text = id === 'headset'
+        ? `No headset connected (${reason}). The recorded session is driving the engine again.`
+        : `This source could not start: ${reason}`;
+      if (id !== 'recorded') {
+        await selectSourceRef.current('recorded');
+      }
+      setState((s) => ({ ...s, status: text }));
+      return false;
+    }
+  }, [emit, onEvent, persist, stopCurrent]);
+  const selectSourceRef = useRef(selectSource);
+  selectSourceRef.current = selectSource;
+
+  const setManual = useCallback((mode, value) => {
+    const [lo, hi] = PRESETS[mode].control.range;
+    const v = Math.min(hi, Math.max(lo, value));
+    manualRef.current = { ...manualRef.current, [mode]: v };
+    setState((s) => ({ ...s, manual: manualRef.current }));
+    persist({ manual: manualRef.current });
+  }, [persist]);
+
+  /** The control input for a mode right now, or null when there is none yet. */
+  const metricFor = useCallback((mode) => {
+    const spec = PRESETS[mode].control;
+    if (state.sourceId === 'manual') return manualRef.current[mode];
+    return state.metrics ? state.metrics[spec.metric] : null;
+  }, [state.sourceId, state.metrics]);
+
+  useEffect(() => {
+    void selectSourceRef.current(saved.sourceId);
+    return () => stopCurrent();
+  }, [saved.sourceId, stopCurrent]);
+
+  const value = useMemo(() => ({
+    ...state,
+    headsetAvailable: webSerialAvailable(),
+    manualRef,
+    selectSource,
+    setManual,
+    metricFor,
+    subscribe,
+  }), [state, selectSource, setManual, metricFor, subscribe]);
+
+  return <SignalContext.Provider value={value}>{children}</SignalContext.Provider>;
+}
+
+export function useSignal() {
+  const ctx = useContext(SignalContext);
+  if (!ctx) throw new Error('useSignal must be used inside SignalProvider');
+  return ctx;
+}
+
+export { LABELS as SOURCE_LABELS };

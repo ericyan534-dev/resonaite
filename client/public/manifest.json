@@ -1,25 +1,25 @@
 {
   "name": "Resonaite",
   "short_name": "Resonaite",
-  "description": "AI-powered sound therapy for focus, relaxation, and sleep",
+  "description": "Music with an adjustable pulse in its middle band, steered by a brain signal or a stand-in.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0a0f0a",
-  "theme_color": "#0a0f0a",
+  "background_color": "#060f08",
+  "theme_color": "#060f08",
   "orientation": "any",
   "icons": [
     {
-      "src": "/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
     },
     {
       "src": "/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/png"
     }
   ],
-  "categories": ["health", "music", "lifestyle"]
+  "categories": [
+    "music"
+  ]
 }

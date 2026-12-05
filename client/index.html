@@ -1,36 +1,16 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#0a0f0a" />
-  <title>Resonaite — Sound Therapy</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#060f08" />
+  <meta name="description" content="Resonaite plays music through an engine that pulses its middle band 2 to 18 times a second, and lets a brain signal, a recording, a simulation or a dial set how deep the pulse goes." />
+  <title>Resonaite</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="/manifest.json" />
-  <style>
-    * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
-    body { overflow-x: hidden; overscroll-behavior: none; }
-    /* Safe area insets for notched phones */
-    #root { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
-    /* Prevent text selection on interactive elements */
-    button, [role="button"] { -webkit-user-select: none; user-select: none; }
-    /* Ensure minimum touch targets */
-    button, [role="button"], a { min-height: 44px; min-width: 44px; }
-    /* Smooth scrolling */
-    html { scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
-  </style>
 </head>
 <body>
   <div id="root"></div>
-  <script>
-    // Register service worker for offline support
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function() {
-        navigator.serviceWorker.register('/sw.js').catch(function() {});
-      });
-    }
-  </script>
   <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

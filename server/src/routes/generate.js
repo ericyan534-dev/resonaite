@@ -44,6 +44,7 @@ function usage(userId, now = Date.now()) {
     remainingToday: Math.max(0, config.GEN_PER_ACCOUNT_DAY - mine),
     globalRemaining: Math.max(0, config.GEN_GLOBAL_DAY - all),
     inFlight: inFlight ? inFlight.id : null,
+    model: suno.model(),
     resetsAt: new Date(Date.parse(startOfUtcDay(now)) + 86_400_000).toISOString(),
   };
 }

@@ -1,12 +1,7 @@
-node_modules
-.git
-.env
-*.db
-server/db/resonaite.db
-server/uploads/generated/*
-server/uploads/processed/*
-client/dist
-client/node_modules
-server/node_modules
-.DS_Store
-*.log
+# Only the server, its lockfile and the library manifest go into the image.
+*
+!server/package.json
+!server/package-lock.json
+!server/src
+!server/db/schema.sql
+!client/public/tracks.json
