@@ -110,13 +110,13 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
 
       <Panel theme={theme} as="form" onSubmit={go} className="r-create">
         <label className="r-field r-field-big">Describe the music
-          <textarea className="r-input" rows={3} maxLength={MAX} value={prompt} onChange={(e) => setPrompt(e.target.value)}
+          <textarea className="r-input" rows={2} maxLength={MAX} value={prompt} onChange={(e) => setPrompt(e.target.value)}
             placeholder="For example: warm piano and soft strings, for reading late" />
           <span className="r-field-count">{prompt.length} / {MAX}</span>
         </label>
 
         <details className="r-disclose" open={mode === 'advanced'} onToggle={(e) => setMode(e.currentTarget.open ? 'advanced' : 'simple')}>
-          <summary>Tempo, key and things to avoid</summary>
+          <summary>Tempo, key, things to avoid and more</summary>
           <div className="r-grid-2" style={{ marginTop: 12 }}>
             <label className="r-field">Tempo, {bpm} BPM
               <input type="range" min="40" max="180" value={bpm} onChange={(e) => setBpm(Number(e.target.value))} />
@@ -130,9 +130,7 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
               <input className="r-input" value={avoid} maxLength={200} onChange={(e) => setAvoid(e.target.value)} placeholder="Drums, distortion" />
             </label>
           </div>
-        </details>
-
-        <div className="r-switch-row">
+          <div className="r-switch-row">
           <span>
             <span className="r-switch-label">Expand my words first</span>
             <span className="r-note">Turns a short description into a fuller brief before the music is made.</span>
@@ -142,6 +140,8 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
             <span className="r-switch-knob" />
           </button>
         </div>
+        </details>
+
 
         {error && <p className="r-error" role="alert">{error}</p>}
 
