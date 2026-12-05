@@ -1,25 +1,26 @@
 const path = require('path');
-// Load .env from monorepo root (one level up from server/)
 require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
-// Also try server-local .env as fallback
-require('dotenv').config();
 
-const app = require('./app');
-const { initDatabase } = require('./config/database');
-
-const PORT = process.env.PORT || 3001;
+const config = require('./config/env');
+const { initDatabase, getDb } = require('./config/database');
+const { seedLibrary } = require('./lib/library');
+const { libraryManifest } = require('./lib/paths');
+const { pruneGuests } = require('./lib/maintenance');
+const { resumeJobs } = require('./routes/generate');
+const { createApp } = require('./app');
 
 async function start() {
-  try {
-    await initDatabase();
-    app.listen(PORT, () => {
-      console.log(`Resonaite server running on port ${PORT}`);
-      console.log(`  GCS:  ${process.env.GCS_ENABLED === 'true' ? `enabled (${process.env.GCS_BUCKET})` : 'disabled (local files)'}`);
-    });
-  } catch (error) {
-    console.error('Failed to start server:', error);
-    process.exit(1);
-  }
+  await initDatabase();
+  const n = seedLibrary(getDb(), libraryManifest());
+  console.log(`[start] library: ${n} tracks`);
+  pruneGuests();
+  setInterval(pruneGuests, 6 * 3600_000).unref();
+  resumeJobs();
+  const app = createApp();
+  app.listen(config.PORT, () => console.log(`[start] Resonaite API on port ${config.PORT} (${config.NODE_ENV})`));
 }
 
-start();
+start().catch((err) => {
+  console.error('[start] failed:', err.message);
+  process.exit(1);
+});
