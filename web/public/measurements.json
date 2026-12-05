@@ -1,0 +1,73 @@
+{
+ "rendered": "2026-12-05",
+ "seconds": 30,
+ "method": "Each figure is the modulation index at the preset rate (summed over the jitter range) of the middle band's envelope after the engine divided by its envelope before it, so the music's own movement cancels. 30 s were rendered from 60 s into each track at the preset depth with the controller at rest, and the dB figure is the equivalent peak-to-trough level change.",
+ "rows": [
+  {
+   "mode": "Focus",
+   "track": "Heliograph (Chris Zabriskie)",
+   "rateHz": 18,
+   "music": 0.045824684153009894,
+   "bypass": 0,
+   "on": 0.04554120850514103,
+   "exaggerated": 0.17602338027116918,
+   "outputOn": 0.07157479876776848,
+   "outputX4": 0.20518835160025178
+  },
+  {
+   "mode": "Focus",
+   "track": "Sleep (Scott Buckley)",
+   "rateHz": 18,
+   "music": 0.04756535298058464,
+   "bypass": 0,
+   "on": 0.035529515625948756,
+   "exaggerated": 0.13606446393884525,
+   "outputOn": 0.05458277226358303,
+   "outputX4": 0.13612492218018646
+  },
+  {
+   "mode": "Relax",
+   "track": "Solace (Scott Buckley)",
+   "rateHz": 10,
+   "music": 0.06237516853367195,
+   "bypass": 0,
+   "on": 0.024227744789984632,
+   "exaggerated": 0.08789578021542314,
+   "outputOn": 0.06789532000838717,
+   "outputX4": 0.109764922424906
+  },
+  {
+   "mode": "Relax",
+   "track": "Dream Culture (Kevin MacLeod)",
+   "rateHz": 10,
+   "music": 0.14849864386367528,
+   "bypass": 0,
+   "on": 0.02689536913895818,
+   "exaggerated": 0.08404454935331705,
+   "outputOn": 0.1407480866352333,
+   "outputX4": 0.1629520143223682
+  },
+  {
+   "mode": "Sleep",
+   "track": "There Is A Place (Scott Buckley)",
+   "rateHz": 2,
+   "music": 0.40852615641925294,
+   "bypass": 0,
+   "on": 0.043901870448402686,
+   "exaggerated": 0.05600218422884835,
+   "outputOn": 0.39725738195874244,
+   "outputX4": 0.40460001429418224
+  },
+  {
+   "mode": "Sleep",
+   "track": "Calmant (Kevin MacLeod)",
+   "rateHz": 2,
+   "music": 0.32807491138185296,
+   "bypass": 0,
+   "on": 0.03972325393981629,
+   "exaggerated": 0.10221428351984463,
+   "outputOn": 0.32847322168069,
+   "outputX4": 0.35353424927044913
+  }
+ ]
+}
