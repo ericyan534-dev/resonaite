@@ -124,13 +124,13 @@ async function main() {
 
     // Create dev user
     const devUserId = 'dev-user-001';
-    const passwordHash = bcrypt.hashSync('dev123456', 12);
+    const passwordHash = bcrypt.hashSync(require('crypto').randomBytes(24).toString('hex'), 12);
     sqlDb.run(
       `INSERT INTO users (id, email, password_hash, display_name, theme, preferences_json)
        VALUES (?, ?, ?, ?, ?, ?)`,
       [devUserId, 'dev@resonaite.local', passwordHash, 'Developer', 'forest', '{}']
     );
-    console.log('✓ Dev user: dev@resonaite.local / dev123456');
+    console.log('✓ Dev user: dev@resonaite.local (sign in with POST /auth/dev-login)');
 
     // Create albums
     for (const [bpm, album] of Object.entries(BPM_ALBUM_MAP)) {
@@ -199,7 +199,7 @@ async function main() {
     console.log('\n══════════════════════════════════════════');
     console.log('  RESONAITE SEED COMPLETE');
     console.log('══════════════════════════════════════════');
-    console.log(`  Dev User:  dev@resonaite.local / dev123456`);
+    console.log('  Dev User:  dev@resonaite.local (POST /auth/dev-login)');
     console.log(`  Albums:    ${Object.keys(BPM_ALBUM_MAP).length}`);
     console.log(`  Tracks:    ${tracksCreated}`);
     console.log(`  Database:  ${DB_PATH}`);

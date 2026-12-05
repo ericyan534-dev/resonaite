@@ -169,14 +169,18 @@ async function autoSeedIfEmpty() {
     console.log('Empty database detected — auto-seeding dev data...');
     const bcrypt = require('bcryptjs');
 
-    // ── Dev user ─────────────────────────────────────────
-    const devUserId = 'dev-user-001';
-    const passwordHash = bcrypt.hashSync('dev123456', 12);
-    db.prepare(
-      `INSERT INTO users (id, email, password_hash, display_name, theme, preferences_json)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    ).run(devUserId, 'dev@resonaite.local', passwordHash, 'Developer', 'forest', '{}');
-    console.log('  + Dev user created: dev@resonaite.local / dev123456');
+    // ── Dev user (local development only) ──────────────
+    // Created only outside production, with a random password that is never
+    // printed: sign in locally through POST /auth/dev-login instead.
+    if (process.env.NODE_ENV !== 'production') {
+      const devUserId = 'dev-user-001';
+      const passwordHash = bcrypt.hashSync(require('crypto').randomBytes(24).toString('hex'), 12);
+      db.prepare(
+        `INSERT INTO users (id, email, password_hash, display_name, theme, preferences_json)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).run(devUserId, 'dev@resonaite.local', passwordHash, 'Developer', 'forest', '{}');
+      console.log('  + Dev user created (use POST /auth/dev-login locally)');
+    }
 
     // ── 9 mood-clustered albums ──────────────────────────
     const ALBUMS = [

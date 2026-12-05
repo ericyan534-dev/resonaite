@@ -17,8 +17,9 @@ function requireJwtSecret() {
     );
   }
 
-  console.warn('[config] JWT_SECRET unset — using an insecure development-only key.');
-  return 'resonaite-dev-secret-change-me';
+  // Development: a random key per process, so tokens stop working on restart.
+  console.warn('[config] JWT_SECRET unset: using a random key for this development process.');
+  return require('crypto').randomBytes(32).toString('hex');
 }
 
 module.exports = {
