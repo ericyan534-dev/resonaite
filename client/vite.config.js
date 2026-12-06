@@ -10,5 +10,5 @@ export default defineConfig({
   server: {
     proxy: { '/api': API },
   },
-  test: { include: ['src/**/*.test.ts'], environment: 'node' },
+  test: { include: ['src/**/*.test.ts', 'src/**/*.test.jsx'], environment: 'node' },
 });

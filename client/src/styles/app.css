@@ -344,6 +344,7 @@ input[type='range'] { accent-color: var(--accent); height: 24px; cursor: pointer
 .r-source { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 14px; margin-top: 6px; }
 .r-source-k { font-size: 14px; font-weight: 600; }
 .r-led { align-self: center; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+.r-led[data-state='paused'] { background: transparent; box-shadow: inset 0 0 0 2px var(--accent); }
 .r-led[data-state='poor'] { background: #ff8a70; box-shadow: 0 0 6px #ff8a70; }
 .r-keys { display: flex; gap: 8px; }
 .r-key { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04); font-size: 15px; font-weight: 600; }

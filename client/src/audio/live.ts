@@ -2,6 +2,7 @@ import workletUrl from '../engine/envelope.worklet.ts?worker&url';
 import { CimEngine, type EngineState } from '../engine/cim';
 import { ENVELOPE_RATE } from '../engine/analysis';
 import type { PresetSpec } from '../engine/presets';
+import { IdleController, PlaybackMonitor } from './playback';
 
 /** Envelope history kept for the modulation spectrum: 1024 samples, 5.1 s. */
 export const ENVELOPE_HISTORY = 1024;
@@ -64,6 +65,7 @@ export class LiveAudio {
   private readonly bandAfter: BiquadFilterNode[];
   private readonly rmsBuf: Float32Array<ArrayBuffer>;
   private readonly sources = new WeakMap<HTMLMediaElement, MediaElementAudioSourceNode>();
+  private readonly elements = new Set<HTMLMediaElement>();
   private organicTimer: number | undefined;
   private t0 = 0;
   private rmsAvg = 0;
@@ -71,6 +73,10 @@ export class LiveAudio {
   private prevRms = 0;
   private duck = 1;
   worklet = false;
+  /** Whether any attached element is playing: the one truth everything that moves follows. */
+  readonly playback = new PlaybackMonitor();
+  private readonly idle: IdleController;
+  private looping = false;
 
   private constructor(ctx: AudioContext, initial: EngineState) {
     this.ctx = ctx;
@@ -93,6 +99,31 @@ export class LiveAudio {
     this.bandBefore = bandChain(ctx, this.input);
     this.bandAfter = bandChain(ctx, this.engine.output);
     this.setBand(initial.preset);
+
+    this.idle = new IdleController({
+      silence: () => this.engine.set({ sounding: false }),
+      wake: () => this.engine.set({ sounding: true }),
+      stopLoop: () => this.stopOrganic(),
+      startLoop: () => this.startOrganic(),
+      suspend: () => (this.ctx.state === 'running' ? this.ctx.suspend() : undefined),
+      resume: () => this.resume(),
+    });
+    this.playback.subscribe((on) => this.idle.set(on));
+
+    // The browser can suspend the graph on its own (a phone call on iOS, an
+    // audio device change). Music through a suspended graph is silent, so try
+    // to resume; if that is refused, pause the music so every control agrees.
+    ctx.addEventListener('statechange', () => {
+      if (ctx.state === 'running' || ctx.state === 'closed' || this.idle.isIdle || !this.playback.sounding) return;
+      ctx.resume().then(() => {
+        if (ctx.state !== 'running') this.pauseAll();
+      }, () => this.pauseAll());
+    });
+  }
+
+  /** Pause every attached element (another tab started playing, or the graph cannot run). */
+  pauseAll(): void {
+    for (const el of this.elements) if (!el.paused) el.pause();
   }
 
   static async create(initial: EngineState): Promise<LiveAudio> {
@@ -104,6 +135,8 @@ export class LiveAudio {
     const live = new LiveAudio(ctx, initial);
     await live.attachWorklet();
     live.startOrganic();
+    // Nothing is playing yet: the engine stays quiet until something does.
+    live.idle.set(live.playback.sounding);
     return live;
   }
 
@@ -113,6 +146,8 @@ export class LiveAudio {
     const src = this.ctx.createMediaElementSource(el);
     src.connect(this.input);
     this.sources.set(el, src);
+    this.elements.add(el);
+    this.playback.watch(el);
   }
 
   private async attachWorklet(): Promise<void> {
@@ -147,7 +182,9 @@ export class LiveAudio {
 
   /** 20 Hz main-thread loop for the slow organic changes and music coupling. Allocates nothing. */
   private startOrganic(): void {
-    this.t0 = this.ctx.currentTime;
+    if (this.looping) return;
+    this.looping = true;
+    if (!this.t0) this.t0 = this.ctx.currentTime;
     const tick = (): void => {
       const now = this.ctx.currentTime;
       this.engine.organicAt(now - this.t0, now);
@@ -156,6 +193,16 @@ export class LiveAudio {
       this.organicTimer = window.setTimeout(tick, 50);
     };
     tick();
+  }
+
+  private stopOrganic(): void {
+    window.clearTimeout(this.organicTimer);
+    this.looping = false;
+  }
+
+  /** The context's own clock is stopped while suspended, so the organic layer resumes where it left off. */
+  get idleNow(): boolean {
+    return this.idle.isIdle;
   }
 
   private couplingFactor(): number {
@@ -179,8 +226,18 @@ export class LiveAudio {
     if (this.ctx.state !== 'running') await this.ctx.resume();
   }
 
+  /**
+   * Resume from a click, ahead of play(). If nothing then starts, the
+   * graph goes back to rest after the grace instead of running silent.
+   */
+  async wakeForPlay(): Promise<void> {
+    await this.resume();
+    if (!this.playback.sounding) this.idle.set(false);
+  }
+
   close(): void {
-    window.clearTimeout(this.organicTimer);
+    this.stopOrganic();
+    this.idle.dispose();
     void this.ctx.close();
   }
 }

@@ -1,10 +1,11 @@
 /**
  * What the visual pieces read from the audio graph each frame: the swing the
  * engine applies to the middle band (in dB, from the modulation analyser) and
- * the music's output level (RMS, 0 to 1).
+ * the music's output level (RMS, 0 to 1). Both are zero while no music sounds.
  */
 export function readAudio(audio, bed, buf, lvl) {
-  if (!audio) return { swingDb: 0, level: 0 };
+  // A suspended graph's analysers hold their last frame; with no music sounding there is nothing to read.
+  if (!audio || (audio.playback && !audio.playback.sounding)) return { swingDb: 0, level: 0 };
   audio.modAnalyser.getFloatTimeDomainData(buf);
   let mn = Infinity;
   let mx = -Infinity;

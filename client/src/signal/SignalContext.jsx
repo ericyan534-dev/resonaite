@@ -75,6 +75,7 @@ export function SignalProvider({ children }) {
     position: 0,
     length: 0,
     headset: null,
+    resting: true,
   });
 
   const persist = useCallback((patch) => {
@@ -125,8 +126,23 @@ export function SignalProvider({ children }) {
   }, [emit]);
 
   const manualTimer = useRef(null);
+  // Stand-in signals only run while music sounds; a headset is a real
+  // reading and keeps going (pairing needs it), though the law ignores it.
+  const listening = useRef(false);
+  const standIn = (id) => !id.startsWith('headset');
+  const startTimers = useCallback(async (id) => {
+    if (id === 'manual') {
+      window.clearInterval(manualTimer.current);
+      manualTimer.current = window.setInterval(() => emit({ quality: 'good', manual: true, dt: 0.25 }), 250);
+      return;
+    }
+    const src = sources.current[id];
+    await src.start(onEvent);
+    running.current = src;
+  }, [emit, onEvent]);
   const stopCurrent = useCallback(() => {
     window.clearInterval(manualTimer.current);
+    manualTimer.current = null;
     if (running.current) { running.current.stop(); running.current = null; }
   }, []);
 
@@ -138,15 +154,10 @@ export function SignalProvider({ children }) {
     for (const e of Object.values(emas.current)) e.reset();
     current.current = id;
     setState((s) => ({ ...s, sourceId: id, label: LABELS[id], status: '', quality: 'good', metrics: null, shares: null, history: [], frames: 0, headset: null }));
-    const src = sources.current[id];
     try {
-      if (id === 'manual') {
-        manualTimer.current = window.setInterval(() => emit({ quality: 'good', manual: true, dt: 0.25 }), 250);
-      } else {
-        await src.start(onEvent);
-        running.current = src;
-        // The source keeps its one name everywhere, whatever the file calls itself.
-      }
+      // A stand-in starts (and shows its first frame) only to rest again if nothing is playing.
+      await startTimers(id);
+      if (standIn(id) && !listening.current && current.current === id) stopCurrent();
       if (!id.startsWith('headset')) persist({ sourceId: id });
       return true;
     } catch (err) {
@@ -160,7 +171,18 @@ export function SignalProvider({ children }) {
       setState((s) => ({ ...s, status: text }));
       return false;
     }
-  }, [emit, onEvent, persist, stopCurrent]);
+  }, [persist, stopCurrent, startTimers]);
+
+  /** Called by the engine when music starts or stops sounding. */
+  const setListening = useCallback((on) => {
+    if (listening.current === on) return;
+    listening.current = on;
+    setState((s) => ({ ...s, resting: !on }));
+    const id = current.current;
+    if (!standIn(id)) return;
+    if (on) { if (!running.current && !(id === 'manual' && manualTimer.current)) void startTimers(id); }
+    else stopCurrent();
+  }, [startTimers, stopCurrent]);
   const selectSourceRef = useRef(selectSource);
   selectSourceRef.current = selectSource;
 
@@ -190,9 +212,10 @@ export function SignalProvider({ children }) {
     manualRef,
     selectSource,
     setManual,
+    setListening,
     metricFor,
     subscribe,
-  }), [state, selectSource, setManual, metricFor, subscribe]);
+  }), [state, selectSource, setManual, setListening, metricFor, subscribe]);
 
   return <SignalContext.Provider value={value}>{children}</SignalContext.Provider>;
 }

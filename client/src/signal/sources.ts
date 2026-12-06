@@ -54,6 +54,7 @@ export class RecordedSource implements SignalSource {
       this.i = (this.i + 1) % s.frames.length;
     };
     tick();
+    window.clearInterval(this.timer);
     this.timer = window.setInterval(tick, 1000);
   }
 
@@ -67,9 +68,12 @@ export class SimulatedSource implements SignalSource {
   readonly id = 'simulated' as const;
   readonly label = 'Simulation';
   private timer: number | undefined;
+  private sim: EegSimulator | null = null;
 
+  /** Resuming after a pause continues the same simulated listener. */
   async start(emit: (e: SourceEvent) => void): Promise<void> {
-    const sim = new EegSimulator((Math.random() * 2 ** 31) | 0);
+    window.clearInterval(this.timer);
+    const sim = (this.sim ??= new EegSimulator((Math.random() * 2 ** 31) | 0));
     const tick = (): void => emit({ kind: 'frame', frame: sim.next() });
     tick();
     this.timer = window.setInterval(tick, 1000);

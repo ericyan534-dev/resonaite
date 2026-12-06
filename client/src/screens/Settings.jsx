@@ -34,6 +34,8 @@ function NavRow({ theme, icon: Icon, title, note, onClick }) {
 }
 
 function signOut() {
+  // An open session is saved while the token is still here.
+  window.dispatchEvent(new Event('resonaite:leaving'));
   localStorage.removeItem(TOKEN_KEY);
   window.location.reload();
 }

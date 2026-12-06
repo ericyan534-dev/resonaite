@@ -6,6 +6,7 @@
  * frames run long, and falls back to a painted still without WebGL.
  */
 import { useEffect, useRef, useState } from 'react';
+import { sceneDrive } from './drive';
 import { VERTEX, FRAGMENT, FRAGMENT_LOW } from './shader';
 import { lightAt, landFrom, WORLD_FRAME } from './sky';
 import { readAudio } from './signals';
@@ -163,8 +164,10 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
     themeId: theme.id,
     land: landFrom(theme.colors),
     mode,
-    playing,
-    pulseHz: engine.active && !engine.bypass ? engine.preset.rateHz / 4 : 0,
+    ...(() => {
+      const d = sceneDrive({ playing, sounding: engine.sounding, active: engine.active, bypass: engine.bypass, rateHz: engine.preset.rateHz });
+      return { playing: d.listen, pulseHz: d.pulseHz };
+    })(),
     bed: applied.bed,
     wind: typeof x === 'number' ? Math.min(1, Math.max(0, (x - lo) / (hi - lo))) : 0.3,
     mist: signal.quality !== 'good' || ['lost', 'reconnecting', 'failed'].includes(signal.headset?.stage) ? 1 : 0,

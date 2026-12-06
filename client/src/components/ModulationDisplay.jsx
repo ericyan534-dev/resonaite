@@ -33,25 +33,31 @@ export function paletteFor(theme) {
   };
 }
 
-function useScope(draw, deps, intervalMs) {
+function useScope(draw, deps, intervalMs, idle = false) {
   const ref = useRef(null);
   const scope = useRef(null);
   const drawRef = useRef(draw);
   drawRef.current = draw;
   useEffect(() => {
-    scope.current = new Scope(ref.current);
+    const sc = new Scope(ref.current, () => drawRef.current(sc));
+    scope.current = sc;
+    return () => { sc.dispose(); scope.current = null; };
+  }, []);
+  useEffect(() => {
     let raf = 0;
-    let last = 0;
+    let last = -Infinity;
+    // While nothing sounds the scope draws its resting frame once and stops asking for frames.
     const loop = (ts) => {
-      raf = requestAnimationFrame(loop);
-      if (document.hidden || ts - last < intervalMs) return;
+      if (document.hidden) { raf = requestAnimationFrame(loop); return; }
+      if (!idle) raf = requestAnimationFrame(loop);
+      if (ts - last < intervalMs) return;
       last = ts;
-      drawRef.current(scope.current);
+      if (scope.current) drawRef.current(scope.current);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, idle]);
   return ref;
 }
 
@@ -68,8 +74,8 @@ export function GainScope({ height = 120, playing = false, onReadout }) {
   const lastReadout = useRef(0);
   const ref = useScope((s) => {
     const live = engine.live.current;
-    const on = Boolean(live) && playingRef.current;
-    if (live) live.modAnalyser.getFloatTimeDomainData(modBuf); else modBuf.fill(0);
+    const on = Boolean(live) && playingRef.current && live.playback.sounding;
+    if (on) live.modAnalyser.getFloatTimeDomainData(modBuf); else modBuf.fill(0);
     drawGain(s, modBuf, appliedRef.current.bed, on);
     const now = performance.now();
     if (onReadout && now - lastReadout.current > 250) {
@@ -83,7 +89,7 @@ export function GainScope({ height = 120, playing = false, onReadout }) {
       }
       onReadout(playing ? { lo, hi } : null);
     }
-  }, [engine.ready], reduced ? 250 : 33);
+  }, [engine.ready], reduced ? 250 : 33, !engine.sounding);
   return <canvas ref={ref} aria-hidden="true" style={{ width: '100%', height, display: 'block' }} />;
 }
 
@@ -118,7 +124,7 @@ export function PulseScope({ height = 120, onReadout }) {
     const key = `${p.id}|${a.depth > 0 ? Math.round(a.depth * 50) : 0}|${a.bed > 0}`;
     if (specs.current.key !== key) { specs.current = { ...specs.current, before: null, after: null, key }; }
     const now = performance.now();
-    if (live && live.after.filled >= 512 && now - specs.current.at > (reduced ? 1000 : 250)) {
+    if (live && live.playback.sounding && live.after.filled >= 512 && now - specs.current.at > (reduced ? 1000 : 250)) {
       specs.current.at = now;
       live.before.read(envA);
       live.after.read(envB);
@@ -130,8 +136,10 @@ export function PulseScope({ height = 120, onReadout }) {
         music: modulationAt(specs.current.before, p.rateHz, half),
       });
     }
+    // At rest the last spectrum stays drawn, but the readout says nothing is being measured.
+    if (live && !live.playback.sounding && specs.current.at !== -1) { specs.current.at = -1; onReadout?.(null); }
     drawSpectrum(s, specs.current.before, specs.current.after, p.rateHz);
-  }, [engine.ready], reduced ? 250 : 66);
+  }, [engine.ready], reduced ? 250 : 66, !engine.sounding);
   return <canvas ref={ref} aria-hidden="true" style={{ width: '100%', height, display: 'block' }} />;
 }
 
@@ -144,7 +152,7 @@ export function LawPlot({ height = 120, hold = false }) {
   presetRef.current = engine.preset;
   const holdRef = useRef(hold);
   holdRef.current = hold;
-  const ref = useScope((s) => drawLaw(s, presetRef.current.control, c.current.held, c.current.depthMul, holdRef.current), [], 200);
+  const ref = useScope((s) => drawLaw(s, presetRef.current.control, c.current.held, c.current.depthMul, holdRef.current), [controller, hold, engine.preset], 200, true);
   return <canvas ref={ref} aria-hidden="true" style={{ width: '100%', height, display: 'block' }} />;
 }
 
@@ -160,7 +168,7 @@ export function BandBars({ shares, height = 120 }) {
   sh.current = shares;
   const presetRef = useRef(engine.preset);
   presetRef.current = engine.preset;
-  const ref = useScope((s) => drawBands(s, sh.current, BANDS_FOR[presetRef.current.control.metric]), [], 250);
+  const ref = useScope((s) => drawBands(s, sh.current, BANDS_FOR[presetRef.current.control.metric]), [shares, engine.preset], 250, true);
   return <canvas ref={ref} aria-hidden="true" style={{ width: '100%', height, display: 'block' }} />;
 }
 
@@ -193,7 +201,7 @@ export function Readouts({ theme, compact = false }) {
 /** One-line description of the measured pulse, for a panel header. */
 export function usePulseReadout() {
   const [r, setR] = useState(null);
-  const text = r ? `engine ${(r.engine * 100).toFixed(1)} % (${swingDbFromIndex(r.engine).toFixed(1)} dB), music ${(r.music * 100).toFixed(1)} %` : 'measuring when sound plays';
+  const text = r ? `engine ${(r.engine * 100).toFixed(1)} % (${swingDbFromIndex(r.engine).toFixed(1)} dB), music ${(r.music * 100).toFixed(1)} %` : 'measured while music plays';
   return [text, setR];
 }
 

@@ -41,6 +41,19 @@ export function EngineProvider({ children }) {
   const [adaptive, setAdaptiveState] = useState(saved.adaptive);
   const [controller, setController] = useState(initialState());
   const [ready, setReady] = useState(false);
+  const tabId = useRef(Math.random().toString(36).slice(2)).current;
+  const channel = useRef(null);
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return undefined;
+    const ch = new BroadcastChannel('resonaite-playback');
+    ch.onmessage = (e) => { if (e.data?.playing && e.data.playing !== tabId) liveRef.current?.pauseAll(); };
+    channel.current = ch;
+    return () => { ch.close(); channel.current = null; };
+  }, [tabId]);
+  // Whether any music is actually sounding. Everything that moves with the
+  // engine (pulse, noise, meters, water, control law) follows this.
+  const [sounding, setSounding] = useState(false);
+  const soundingRef = useRef(false);
   const controllerRef = useRef(controller);
 
   const stateRef = useRef({ active, mode, bypass, exaggerate, adaptive });
@@ -74,13 +87,23 @@ export function EngineProvider({ children }) {
         creating.current = LiveAudio.create(engineState()).then((live) => {
           liveRef.current = live;
           for (const el of elements.current) live.attach(el);
+          live.playback.subscribe((on) => {
+            soundingRef.current = on;
+            setSounding(on);
+            // One tab plays at a time: starting here pauses the others.
+            if (on) channel.current?.postMessage({ playing: tabId });
+          });
+          soundingRef.current = live.playback.sounding;
+          setSounding(live.playback.sounding);
+          // Read-only state for checking the app from the console or a test browser.
+          window.__resonaiteAudio = () => ({ ctx: live.ctx.state, sounding: live.playback.sounding, applied: live.engine.applied() });
           setReady(true);
           return live;
         });
       }
       await creating.current;
     }
-    await liveRef.current.resume();
+    await liveRef.current.wakeForPlay();
     return liveRef.current;
   }, [engineState]);
 
@@ -129,7 +152,8 @@ export function EngineProvider({ children }) {
   // The control loop: each signal sample moves the controller one step.
   useEffect(() => signal.subscribe((sample) => {
     const s = stateRef.current;
-    if (!s.adaptive || sample.quality !== 'good') return;
+    // The law only moves while music is being shaped; paused, it holds.
+    if (!soundingRef.current || !s.adaptive || sample.quality !== 'good') return;
     const spec = PRESETS[s.mode].control;
     const x = sample.manual ? signal.manualRef.current[s.mode] : sample.metrics?.[spec.metric];
     if (typeof x !== 'number') return;
@@ -137,6 +161,10 @@ export function EngineProvider({ children }) {
     setController(controllerRef.current);
     push();
   }), [signal, push]);
+
+  // Stand-in signals (the recording, the simulation, the dial) pause with the music.
+  const { setListening } = signal;
+  useEffect(() => { setListening?.(sounding); }, [sounding, setListening]);
 
   // A new source starts from the preset.
   useEffect(() => {
@@ -148,11 +176,12 @@ export function EngineProvider({ children }) {
   const value = useMemo(() => ({
     live: liveRef,
     ready,
+    sounding,
     active, mode, bypass, exaggerate, adaptive,
     preset: PRESETS[mode],
     ensureAudio, registerElement,
     setMode, setActive: setActiveMod, setBypass, setExaggerate, setAdaptive,
-  }), [ready, active, mode, bypass, exaggerate, adaptive, ensureAudio, registerElement,
+  }), [ready, sounding, active, mode, bypass, exaggerate, adaptive, ensureAudio, registerElement,
     setMode, setActiveMod, setBypass, setExaggerate, setAdaptive]);
 
   // Changes every signal frame; only the displays read it.
@@ -160,8 +189,9 @@ export function EngineProvider({ children }) {
     const preset = PRESETS[mode];
     const ctl = adaptive ? controller : initialState();
     const st = { preset, targets: targetsFor(preset, ctl), bypass: !active || bypass, exaggerate };
-    return { controller: ctl, applied: appliedValues(st), targets: st.targets, direction: direction(ctl) };
-  }, [mode, adaptive, controller, active, bypass, exaggerate]);
+    // `applied` is what the engine would add while music plays; `resting` says it is adding nothing now.
+    return { controller: ctl, applied: appliedValues(st), targets: st.targets, direction: direction(ctl), resting: !sounding };
+  }, [mode, adaptive, controller, active, bypass, exaggerate, sounding]);
 
   return (
     <EngineContext.Provider value={value}>

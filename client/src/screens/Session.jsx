@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
-import { apiJson } from '../api';
+import { apiJson, apiKeepalive } from '../api';
 import { useData } from '../data/DataContext';
 import { useEngine, useControl } from '../audio/EngineContext';
 import { useSignal } from '../signal/SignalContext';
@@ -21,6 +21,7 @@ import { LiveScopes, EffectKeys } from '../components/ModulationPanel';
 import { SourceLine } from '../components/SignalSheet';
 import { Chip, GhostButton, PrimaryButton, SectionTitle } from '../ui/primitives';
 import { SERIF } from '../ui/type';
+import { useMediaEvents } from '../ui/hooks';
 
 // One-minute rounds exist only for checking the app (?short in the address).
 const SHORT = typeof location !== 'undefined' && new URLSearchParams(location.search).has('short');
@@ -110,10 +111,16 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   const active = library.filter((t) => selected.includes(t.id));
   const playlist = active.length ? active : library.filter((t) => t.moodCategory === modeName);
 
+  // The element the session means to be playing, or null. A pause event from
+  // any other element, or from this one after the session paused it, is the
+  // session's own doing; a pause of this one is the listener's (or the OS's).
+  const want = useRef(null);
+
   const play = useCallback(async (t) => {
     if (!t) return;
     setError('');
     const a = audio.current;
+    want.current = a;
     a.src = t.streamUrl;
     setTrack(t);
     try { await engine.ensureAudio(); await a.play(); } catch (e) { setError(`“${t.title}” could not start: ${e.message}`); }
@@ -124,32 +131,54 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     void play(playlist[(i + dir + playlist.length) % playlist.length]);
   }, [playlist, track, play]);
 
-  useEffect(() => {
-    const a = audio.current;
-    const ended = () => step(1);
-    const failed = () => { if (a.src) setError('A track failed to load; the next one is playing.'); step(1); };
-    a.addEventListener('ended', ended);
-    a.addEventListener('error', failed);
-    return () => { a.removeEventListener('ended', ended); a.removeEventListener('error', failed); };
-  }, [step]);
+  // Attached once (see useMediaEvents), so the step to the next piece is never lost mid-event.
+  useMediaEvents(audio.current, {
+    ended: () => step(1),
+    error: () => { if (audio.current.src) setError('A track failed to load; the next one is playing.'); step(1); },
+  });
 
-  // One clock for both phases: counts down only while running, and adds the
-  // seconds that actually passed (so a throttled background tab stays right).
+  // Paused from outside the page (headphone button, lock screen, the OS),
+  // the session pauses with it, so its button, clock and record agree.
+  const outsidePause = (e) => {
+    const el = e.currentTarget;
+    if (el !== want.current || !el.paused || el.ended) return;
+    want.current = null;
+    setRunning(false);
+  };
+  const outsidePlay = (e) => {
+    if (!['session', 'break'].includes(phaseRef.current)) return;
+    const mine = phaseRef.current === 'break' ? breakAudio.current : audio.current;
+    if (e.currentTarget !== mine) return;
+    want.current = mine;
+    setRunning(true);
+  };
+  useMediaEvents(audio.current, { pause: outsidePause, play: outsidePlay });
+  useMediaEvents(breakAudio.current, { pause: outsidePause, play: outsidePlay });
+
+  // One clock for both phases: counts down only while the session runs and its
+  // music is actually sounding (a stalled load does not use up the round), and
+  // adds the seconds that actually passed (so a throttled background tab stays
+  // right). A break with no break music counts on its own.
+  const silentBreak = phase === 'break' && !breakAudio.current.src;
+  const counting = running && (engine.sounding || silentBreak);
+  const countingRef = useRef(counting);
+  countingRef.current = counting;
   useEffect(() => {
-    if (!running) { lastTick.current = null; return undefined; }
+    if (!counting) { lastTick.current = null; return undefined; }
     lastTick.current = performance.now();
     const id = window.setInterval(() => {
       const now = performance.now();
-      const dt = (now - lastTick.current) / 1000;
+      // A background tab may tick once a minute; longer gaps (a sleeping computer) are not listening.
+      const dt = Math.min(65, (now - lastTick.current) / 1000);
       lastTick.current = now;
       if (phaseRef.current === 'session') focusSeconds.current += dt;
       setLeft((l) => Math.max(0, l - dt));
     }, 250);
     return () => window.clearInterval(id);
-  }, [running]);
+  }, [counting]);
 
   useEffect(() => {
-    if (!running || phase !== 'session') return undefined;
+    if (!counting || phase !== 'session') return undefined;
     const id = window.setInterval(() => {
       const c = controlRef.current;
       const [lo, hi] = PRESETS[mode].control.range;
@@ -165,7 +194,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [running, phase, mode]);
+  }, [counting, phase, mode]);
 
   const close = useCallback(async (after) => {
     if (!sessionId.current) return;
@@ -179,14 +208,32 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     }
   }, []);
 
+  // Closing the tab or leaving mid-session keeps what was listened to:
+  // the record is saved as it stands, rings included.
+  useEffect(() => {
+    const leave = () => {
+      if (!sessionId.current || !['session', 'break'].includes(phaseRef.current)) return;
+      // Saving twice is harmless: the second write carries the same values.
+      apiKeepalive(`/api/sessions/${sessionId.current}`, 'PATCH', {
+        durationSeconds: Math.round(focusSeconds.current), roundsCompleted: roundsDone.current, moodAfter: null, rings: ringsRef.current,
+      });
+    };
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('resonaite:leaving', leave);
+    return () => { window.removeEventListener('pagehide', leave); window.removeEventListener('resonaite:leaving', leave); };
+  }, []);
+
   const toBreak = useCallback(() => {
     roundsDone.current = Math.max(roundsDone.current, round);
+    want.current = null;
     audio.current.pause();
     const pool = library.filter((t) => t.moodCategory === 'Relax');
     const pick = pool[round % Math.max(pool.length, 1)];
+    if (!pick) breakAudio.current.removeAttribute('src');
     if (pick) {
       breakAudio.current.src = pick.streamUrl;
       breakAudio.current.volume = 0.7;
+      want.current = breakAudio.current;
       void breakAudio.current.play().catch(() => {});
     }
     engine.setMode('relax');
@@ -197,6 +244,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   const finish = useCallback((early) => {
     roundsDone.current = early ? roundsDone.current : rounds;
     setRunning(false);
+    want.current = null;
     audio.current.pause();
     breakAudio.current.pause();
     setSummary({ seconds: Math.round(focusSeconds.current), rounds: roundsDone.current, early });
@@ -209,6 +257,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   }, [rounds, onActiveChange, notify, mode, close, engine, onEnded, track, data]);
 
   const nextRound = useCallback(() => {
+    want.current = null;
     breakAudio.current.pause();
     if (round >= rounds) { finish(false); return; }
     setRound((r) => r + 1);
@@ -216,6 +265,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     setPhase('session');
     setLeft(sessionLen * 60);
     setRunning(true);
+    want.current = audio.current;
     void audio.current.play().catch(() => step(1));
     notifyIfHidden(notify, 'Break over', `Round ${round + 1} of ${rounds} is starting.`);
   }, [round, rounds, finish, engine, mode, sessionLen, notify, step]);
@@ -262,10 +312,12 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   };
 
   const toggle = () => {
-    if (running) { setRunning(false); audio.current.pause(); breakAudio.current.pause(); }
+    if (running) { want.current = null; setRunning(false); audio.current.pause(); breakAudio.current.pause(); }
     else {
       setRunning(true);
-      void engine.ensureAudio().then(() => (phase === 'break' ? breakAudio.current : audio.current).play()).catch(() => {});
+      const el = phase === 'break' ? breakAudio.current : audio.current;
+      want.current = el;
+      void engine.ensureAudio().then(() => el.play()).catch(() => {});
     }
   };
 

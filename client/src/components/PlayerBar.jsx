@@ -31,7 +31,8 @@ export function PlayerBar({
     const t = () => { setPos(a.currentTime); setDur(Number.isFinite(a.duration) ? a.duration : 0); };
     a.addEventListener('timeupdate', t);
     a.addEventListener('loadedmetadata', t);
-    return () => { a.removeEventListener('timeupdate', t); a.removeEventListener('loadedmetadata', t); };
+    a.addEventListener('emptied', t);
+    return () => { a.removeEventListener('timeupdate', t); a.removeEventListener('loadedmetadata', t); a.removeEventListener('emptied', t); };
   }, [audioRef]);
 
   useEffect(() => {

@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
+import { useMediaEvents } from './ui/hooks';
 import { api, TOKEN_KEY } from './api';
 import { THEMES } from './theme/themes';
 import { SignalProvider, useSignal } from './signal/SignalContext';
@@ -149,39 +150,28 @@ function Shell() {
     else void playTrack(list[0], list);
   }, [current, list, playTrack]);
 
-  useEffect(() => {
-    const a = audioRef.current;
-    const on = () => setPlaying(true);
-    const off = () => setPlaying(false);
-    const ended = () => { if (playMode === 'loop') { a.currentTime = 0; void a.play(); } else stepTrack(1); };
-    const failed = () => { if (a.src) setPlayError('This piece could not be loaded. The connection may have dropped; try again, or move on to the next piece.'); };
-    a.addEventListener('play', on);
-    a.addEventListener('pause', off);
-    a.addEventListener('ended', ended);
-    a.addEventListener('error', failed);
-    return () => {
-      a.removeEventListener('play', on); a.removeEventListener('pause', off);
-      a.removeEventListener('ended', ended); a.removeEventListener('error', failed);
-    };
-  }, [playMode, stepTrack]);
+  // Attached once (see useMediaEvents): re-subscribing on every change lost the pause and the step at a piece's end.
+  useMediaEvents(audioRef.current, {
+    play: () => setPlaying(true),
+    pause: () => setPlaying(false),
+    emptied: () => setPlaying(!audioRef.current.paused),
+    ended: () => { const a = audioRef.current; if (playMode === 'loop') { a.currentTime = 0; void a.play(); } else stepTrack(1); },
+    error: () => { if (audioRef.current.src) setPlayError('This piece could not be loaded. The connection may have dropped; try again, or move on to the next piece.'); },
+  });
 
   // Where you left off: the track and position, saved every few seconds while it plays.
   const resumeKey = user ? `resonaite_resume_${user.id}` : null;
-  useEffect(() => {
-    if (!resumeKey) return undefined;
+  const lastSave = useRef(0);
+  const saveResume = () => {
     const a = audioRef.current;
-    let last = 0;
-    const save = () => {
-      if (!current || !Number.isFinite(a.currentTime)) return;
-      const nearEnd = a.duration && a.currentTime > a.duration - 5;
-      localStorage.setItem(resumeKey, JSON.stringify({ trackId: current.id, t: nearEnd ? 0 : Math.floor(a.currentTime) }));
-    };
-    const tick = () => { if (performance.now() - last > 4000) { last = performance.now(); save(); } };
-    const paused = () => { save(); setResumeTick((n) => n + 1); };
-    a.addEventListener('timeupdate', tick);
-    a.addEventListener('pause', paused);
-    return () => { a.removeEventListener('timeupdate', tick); a.removeEventListener('pause', paused); };
-  }, [resumeKey, current]);
+    if (!resumeKey || !current || !Number.isFinite(a.currentTime)) return;
+    const nearEnd = a.duration && a.currentTime > a.duration - 5;
+    localStorage.setItem(resumeKey, JSON.stringify({ trackId: current.id, t: nearEnd ? 0 : Math.floor(a.currentTime) }));
+  };
+  useMediaEvents(audioRef.current, {
+    timeupdate: () => { if (performance.now() - lastSave.current > 4000) { lastSave.current = performance.now(); saveResume(); } },
+    pause: () => { saveResume(); setResumeTick((n) => n + 1); },
+  });
   const resume = (() => {
     void resumeTick;
     if (!resumeKey) return null;
@@ -309,7 +299,7 @@ function Shell() {
               <div className="r-top-right">
                 {sessionActive && page !== 'session' && (
                   <button type="button" className="r-pill" onClick={() => go('session')} style={{ borderColor: theme.colors.accent, color: theme.colors.accent }}>
-                    <span className="r-led" aria-hidden="true" /> Session playing
+                    <span className="r-led" data-state={engine.sounding ? undefined : 'paused'} aria-hidden="true" /> {engine.sounding ? 'Session playing' : 'Session paused'}
                   </button>
                 )}
                 {gen !== 'idle' && page !== 'generate' && (

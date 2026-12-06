@@ -6,9 +6,9 @@
  * sways with the swing the engine applies. Clicking a tree plays it; the
  * same pieces are listed below for keyboards and screen readers.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useEngine, useControl } from '../audio/EngineContext';
-import { usePrefersReducedMotion } from '../ui/hooks';
+import { useFrames, usePrefersReducedMotion } from '../ui/hooks';
 import { readAudio } from '../scene/signals';
 import { fit, vizStats } from '../scene/vizStats';
 
@@ -68,83 +68,80 @@ export function Grove({ theme, tracks, library, currentId, playing, onPlay }) {
   const [hover, setHover] = useState(null);
   const layoutRef = useRef([]);
   const live = useRef({});
-  live.current = { tracks, library, currentId, playing, on: engine.active && !engine.bypass, pulseHz: engine.preset.rateHz / 4, bed: applied.bed, colors: theme.colors, hover };
+  live.current = { tracks, library, currentId, playing: playing && engine.sounding, on: engine.active && !engine.bypass, pulseHz: engine.preset.rateHz / 4, bed: applied.bed, colors: theme.colors, hover };
   const key = useMemo(() => tracks.map((t) => t.id).join(','), [tracks]);
 
-  useEffect(() => {
+  const st = useRef(null);
+  if (!st.current) st.current = { buf: new Float32Array(4096), lvl: new Float32Array(1024), s: { phase: 0, swell: 0, last: performance.now(), drawn: '' } };
+  // Swaying only while music sounds; otherwise drawn once per change, then asleep.
+  useFrames((now) => {
     const c = ref.current;
-    const buf = new Float32Array(4096);
-    const lvl = new Float32Array(1024);
-    const s = { phase: 0, swell: 0, last: performance.now(), drawn: '' };
-    let raf = 0;
-    const frame = (now) => {
-      raf = requestAnimationFrame(frame);
-      const L = live.current;
-      if (document.hidden) { s.last = now; return; }
-      const moving = L.playing && !reduced;
-      const still = `${c.clientWidth}|${L.currentId}|${L.playing}|${L.hover}|${L.library.size}|${[...L.library.values()].filter((e) => e.liked).length}|${key}`;
-      if (!moving && s.drawn === still) { s.last = now; return; }
-      if (moving && now - s.last < 33) return;
-      const dt = Math.min(0.1, (now - s.last) / 1000);
-      s.last = now;
-      const t0 = performance.now();
-      if (moving) {
-        const a = readAudio(engine.live.current, L.bed, buf, lvl);
-        const target = L.on ? Math.min(1.4, a.swingDb / 2.5) : 0;
-        s.swell += (target - s.swell) * (1 - Math.exp(-dt / 0.3));
-        s.phase += 2 * Math.PI * (L.on ? L.pulseHz : 0) * dt;
-      } else {
-        s.swell = 0;
-      }
-      const { g, w, h } = fit(c);
-      g.clearRect(0, 0, w, h);
-      const stands = layoutGrove(L.tracks, w, h);
-      layoutRef.current = stands;
-      const ground = h - 26;
-      // A low bank of earth for the trees to stand on, fading at both ends into the landscape.
-      const bank = g.createLinearGradient(0, 0, w, 0);
-      bank.addColorStop(0, 'rgba(4,9,7,0)');
-      bank.addColorStop(0.08, 'rgba(4,9,7,0.75)');
-      bank.addColorStop(0.92, 'rgba(4,9,7,0.75)');
-      bank.addColorStop(1, 'rgba(4,9,7,0)');
-      g.fillStyle = bank;
-      g.beginPath();
-      g.moveTo(0, ground + 4);
-      g.quadraticCurveTo(w / 2, ground - 6, w, ground + 4);
-      g.lineTo(w, h); g.lineTo(0, h); g.closePath();
-      g.fill();
-      g.font = '14px "IBM Plex Sans", system-ui, sans-serif';
-      g.textAlign = 'center';
-      for (const st of stands) {
-        g.fillStyle = L.colors.textDim;
-        g.fillText(st.label, (st.startX + st.endX) / 2, h - 8);
-        for (const tr of st.trees) {
-          const entry = L.library.get(tr.track.id);
-          const isPlaying = tr.track.id === L.currentId;
-          const sway = isPlaying ? Math.sin(s.phase) * s.swell * tr.w * 0.5 : 0;
-          firPath(g, tr.x, ground, tr.h, tr.w, sway);
-          // In leaf when saved; a pale shape when not. The playing tree takes the accent.
-          g.fillStyle = isPlaying ? L.colors.accent : entry ? L.colors.accentSoft : L.colors.textDim;
-          g.globalAlpha = isPlaying ? 1 : entry ? 0.8 : 0.22;
-          g.fill();
-          g.globalAlpha = 1;
-          if (entry?.liked) {
-            g.fillStyle = '#fff3c4';
-            g.beginPath(); g.arc(tr.x + sway, ground - tr.h - 3, 2.6, 0, Math.PI * 2); g.fill();
-          }
-          if (L.hover === tr.track.id) {
-            g.fillStyle = L.colors.text;
-            g.fillText(tr.track.title, Math.min(w - 60, Math.max(60, tr.x)), Math.max(14, ground - tr.h - 10));
-          }
+    if (!c) return false;
+    const { buf, lvl, s } = st.current;
+    const L = live.current;
+    if (document.hidden) { s.last = now; return true; }
+    const moving = L.playing && !reduced;
+    const still = `${c.clientWidth}|${c.clientHeight}|${L.currentId}|${L.playing}|${L.hover}|${L.library.size}|${[...L.library.values()].filter((e) => e.liked).length}|${key}`;
+    if (!moving && s.drawn === still) { s.last = now; return false; }
+    if (moving && now - s.last < 33) return true;
+    const dt = Math.min(0.1, (now - s.last) / 1000);
+    s.last = now;
+    const t0 = performance.now();
+    if (moving) {
+      const a = readAudio(engine.live.current, L.bed, buf, lvl);
+      const target = L.on ? Math.min(1.4, a.swingDb / 2.5) : 0;
+      s.swell += (target - s.swell) * (1 - Math.exp(-dt / 0.3));
+      s.phase += 2 * Math.PI * (L.on ? L.pulseHz : 0) * dt;
+    } else {
+      s.swell = 0;
+    }
+    const { g, w, h } = fit(c);
+    g.clearRect(0, 0, w, h);
+    const stands = layoutGrove(L.tracks, w, h);
+    layoutRef.current = stands;
+    const ground = h - 26;
+    // A low bank of earth for the trees to stand on, fading at both ends into the landscape.
+    const bank = g.createLinearGradient(0, 0, w, 0);
+    bank.addColorStop(0, 'rgba(4,9,7,0)');
+    bank.addColorStop(0.08, 'rgba(4,9,7,0.75)');
+    bank.addColorStop(0.92, 'rgba(4,9,7,0.75)');
+    bank.addColorStop(1, 'rgba(4,9,7,0)');
+    g.fillStyle = bank;
+    g.beginPath();
+    g.moveTo(0, ground + 4);
+    g.quadraticCurveTo(w / 2, ground - 6, w, ground + 4);
+    g.lineTo(w, h); g.lineTo(0, h); g.closePath();
+    g.fill();
+    g.font = '14px "IBM Plex Sans", system-ui, sans-serif';
+    g.textAlign = 'center';
+    for (const st of stands) {
+      g.fillStyle = L.colors.textDim;
+      g.fillText(st.label, (st.startX + st.endX) / 2, h - 8);
+      for (const tr of st.trees) {
+        const entry = L.library.get(tr.track.id);
+        const isPlaying = tr.track.id === L.currentId;
+        const sway = isPlaying ? Math.sin(s.phase) * s.swell * tr.w * 0.5 : 0;
+        firPath(g, tr.x, ground, tr.h, tr.w, sway);
+        // In leaf when saved; a pale shape when not. The playing tree takes the accent.
+        g.fillStyle = isPlaying ? L.colors.accent : entry ? L.colors.accentSoft : L.colors.textDim;
+        g.globalAlpha = isPlaying ? 1 : entry ? 0.8 : 0.22;
+        g.fill();
+        g.globalAlpha = 1;
+        if (entry?.liked) {
+          g.fillStyle = '#fff3c4';
+          g.beginPath(); g.arc(tr.x + sway, ground - tr.h - 3, 2.6, 0, Math.PI * 2); g.fill();
+        }
+        if (L.hover === tr.track.id) {
+          g.fillStyle = L.colors.text;
+          g.fillText(tr.track.title, Math.min(w - 60, Math.max(60, tr.x)), Math.max(14, ground - tr.h - 10));
         }
       }
-      g.textAlign = 'start';
-      s.drawn = moving ? '' : still;
-      record(performance.now() - t0);
-    };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
-  }, [engine.live, reduced, key]);
+    }
+    g.textAlign = 'start';
+    s.drawn = moving ? '' : still;
+    record(performance.now() - t0);
+    return true;
+  }, ref);
 
   const hit = (e) => {
     const r = ref.current.getBoundingClientRect();

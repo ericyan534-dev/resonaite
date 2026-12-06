@@ -15,6 +15,17 @@ export async function api(path, options = {}) {
   return res;
 }
 
+/**
+ * A request that outlives the page (closing the tab, leaving the site):
+ * fire and forget, with the token, kept alive by the browser.
+ */
+export function apiKeepalive(path, method, body) {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  try { void fetch(path, { method, headers, body: JSON.stringify(body), keepalive: true }).catch(() => {}); } catch { /* the page is going */ }
+}
+
 export class ApiError extends Error {
   constructor(message, status, body) {
     super(message);

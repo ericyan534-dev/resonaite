@@ -37,13 +37,21 @@ export class Scope {
   w = 0;
   h = 0;
 
-  constructor(el: HTMLCanvasElement) {
+  private readonly observer: ResizeObserver;
+
+  /** onResize runs after a resize has cleared the canvas, so a still scope can redraw. */
+  constructor(el: HTMLCanvasElement, onResize?: () => void) {
     this.el = el;
     const g = el.getContext('2d');
     if (!g) throw new Error('Canvas 2D is not available');
     this.g = g;
-    new ResizeObserver(() => this.fit()).observe(el);
+    this.observer = new ResizeObserver(() => { this.fit(); onResize?.(); });
+    this.observer.observe(el);
     this.fit();
+  }
+
+  dispose(): void {
+    this.observer.disconnect();
   }
 
   private fit(): void {

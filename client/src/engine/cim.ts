@@ -26,6 +26,12 @@ export interface EngineState {
   bypass: boolean;
   /** Multiply depth by four, and raise the bed so it can carry it. */
   exaggerate: boolean;
+  /**
+   * Whether any music is sounding through the engine. When none is, the
+   * engine adds nothing at all: no noise, no bed, no swing. Left out, it
+   * counts as sounding (offline renders always have music).
+   */
+  sounding?: boolean;
 }
 
 /** Depth multiplier of the exaggerate switch. */
@@ -42,7 +48,7 @@ export interface AppliedValues {
 
 /** What the gains are set to for a state: one function, used live and offline. */
 export function appliedValues(s: EngineState): AppliedValues {
-  if (s.bypass) return { bed: 0, depth: 0, noise: 0 };
+  if (s.bypass || s.sounding === false) return { bed: 0, depth: 0, noise: 0 };
   const depth = s.targets.depth * (s.exaggerate ? EXAGGERATE : 1);
   let bed = 10 ** (s.targets.bedDb / 20);
   if (s.exaggerate) bed = Math.max(bed, depth);
