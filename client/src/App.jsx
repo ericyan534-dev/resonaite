@@ -21,7 +21,8 @@ import { SignalSheet } from './components/SignalSheet';
 import { HeadsetFlow } from './components/HeadsetFlow';
 import { paletteFor, setPalette } from './components/ModulationDisplay';
 import { Entry } from './screens/Entry';
-import { Home, suggestedMode } from './screens/Home';
+import { Home } from './screens/Home';
+import { hourPlaylist } from './data/hour';
 import { hourNow } from './scene/LivingScene';
 import { Session } from './screens/Session';
 import { Generate } from './screens/Generate';
@@ -147,9 +148,11 @@ function Shell() {
   const toggle = useCallback(() => {
     const a = audioRef.current;
     if (!a.paused) { engine.pauseSoftly(a); return; }
-    if (current) void playTrack(current);
-    else void playTrack(list[0], list);
-  }, [current, list, playTrack, engine]);
+    if (current) { void playTrack(current); return; }
+    // Nothing chosen yet: play what Home offers for this hour, not the first piece in the library.
+    const first = hourPlaylist(Math.floor(hourNow()), data.tracks, data.albums);
+    void playTrack(first.tracks[0], first.tracks);
+  }, [current, playTrack, engine, data.tracks, data.albums]);
 
   // Attached once (see useMediaEvents): re-subscribing on every change lost the pause and the step at a piece's end.
   useMediaEvents(audioRef.current, {
@@ -207,10 +210,7 @@ function Shell() {
   useEffect(() => {
     if (!autoplay || !data.tracks.length || !data.albums.length) return;
     setAutoplay(false);
-    const mode = suggestedMode(Math.floor(hourNow()));
-    const name = mode[0].toUpperCase() + mode.slice(1);
-    const album = data.albums.find((a) => a.moodCategory === name);
-    const tracks = data.tracks.filter((t) => (album ? t.albumId === album.id : t.source === 'library'));
+    const { tracks } = hourPlaylist(Math.floor(hourNow()), data.tracks, data.albums);
     void playTrack(tracks[0], tracks);
   }, [autoplay, data.tracks, data.albums, playTrack]);
 

@@ -19,13 +19,8 @@ const WORLD = { forest: 0, ocean: 1, mountain: 2, desert: 3 };
 const HORIZON = { hero: 0.3, session: 0.42, water: 0.72, entry: 0.3 };
 const STILL_KEY = 'resonaite:still';
 
-/** The listener's hour, or ?hour= in the address (used to check each light). */
-export function hourNow() {
-  const q = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('hour')) : NaN;
-  if (Number.isFinite(q) && q >= 0 && q < 24) return q;
-  const d = new Date();
-  return d.getHours() + d.getMinutes() / 60;
-}
+export { hourNow } from '../data/hour';
+import { hourNow } from '../data/hour';
 
 const stats = { frameMs: 0, intervalMs: 0, scale: 1, frames: 0, mode: 'idle', quality: 'high' };
 

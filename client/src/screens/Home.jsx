@@ -21,9 +21,8 @@ export const SESSION_PRESETS = {
 };
 
 /** The mode this hour suggests: Focus by day, Relax in the evening, Sleep at night. */
-export function suggestedMode(hour) {
-  return hour >= 21 || hour < 5 ? 'sleep' : hour >= 17 ? 'relax' : 'focus';
-}
+import { suggestedMode } from '../data/hour';
+export { suggestedMode };
 
 const planLine = (cfg) => `${cfg.rounds > 1 ? `${cfg.rounds} × ` : ''}${cfg.sessionLen} minutes${cfg.rounds > 1 ? `, ${cfg.breakLen}-minute breaks` : ''}`;
 

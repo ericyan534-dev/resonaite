@@ -10,6 +10,7 @@ import { appliedValues } from '../engine/cim';
 import { initialState, step, targetsFor, direction, easeToPreset, HOLD_SECONDS } from '../control/law';
 import { BASELINE_SECONDS, baselineOf, calibrate } from '../control/baseline';
 import { useSignal } from '../signal/SignalContext';
+import { hourNow, suggestedMode } from '../data/hour';
 
 const EngineContext = createContext(null);
 const ControlContext = createContext(null);
@@ -27,11 +28,12 @@ function loadSaved() {
     const s = JSON.parse(localStorage.getItem(STORE) || '{}');
     return {
       active: s.active !== false,
-      mode: PRESETS[s.mode] ? s.mode : 'focus',
+      // Until the listener chooses, the mode is the hour's, as Home offers it.
+      mode: PRESETS[s.mode] ? s.mode : suggestedMode(Math.floor(hourNow())),
       adaptive: s.adaptive !== false,
     };
   } catch {
-    return { active: true, mode: 'focus', adaptive: true };
+    return { active: true, mode: suggestedMode(Math.floor(hourNow())), adaptive: true };
   }
 }
 
