@@ -105,6 +105,8 @@ export class HeadsetSource implements SignalSource {
   readonly id: SourceId;
   readonly label: string;
   private link: HeadsetLink | null = null;
+  private sim: SimulatedSerial | null = null;
+  private dropTimer: number | undefined;
 
   constructor(private readonly simulated = false) {
     this.id = simulated ? 'headset-sim' : 'headset';
@@ -112,15 +114,31 @@ export class HeadsetSource implements SignalSource {
   }
 
   async start(emit: (e: SourceEvent) => void): Promise<void> {
-    const serial: SerialLike = this.simulated
-      ? new SimulatedSerial(1000)
-      : (navigator as unknown as { serial: SerialLike }).serial;
+    this.sim = this.simulated ? new SimulatedSerial(1000) : null;
+    const serial: SerialLike = this.sim ?? (navigator as unknown as { serial: SerialLike }).serial;
     this.link = new HeadsetLink(serial, (frame) => emit({ kind: 'frame', frame }), (status) => emit({ kind: 'headset', status }));
     await this.link.choose();
   }
 
   stop(): void {
+    window.clearTimeout(this.dropTimer);
     this.link?.stop();
     this.link = null;
+    this.sim = null;
+  }
+
+  /**
+   * Simulated headset only: switch it off for a while, as if the battery
+   * died or it went out of range, then let it come back, so the drop and
+   * reconnection can be tried without hardware.
+   */
+  simulateDrop(seconds = 10): boolean {
+    const sim = this.sim;
+    if (!sim) return false;
+    sim.available = false;
+    sim.port.pull();
+    window.clearTimeout(this.dropTimer);
+    this.dropTimer = window.setTimeout(() => { sim.available = true; sim.port.resetContact(); }, seconds * 1000);
+    return true;
   }
 }

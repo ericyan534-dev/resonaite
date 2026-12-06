@@ -36,6 +36,11 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
   const [job, setJob] = useState(null);
   const [history, setHistory] = useState([]);
   const [error, setError] = useState('');
+  // A result or an error that lands below the fold (a phone, behind the player) is brought into view.
+  const outcomeRef = useRef(null);
+  useEffect(() => {
+    outcomeRef.current?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [error, job?.status]);
   const poll = useRef(null);
 
   const refreshQuota = useCallback(async () => {
@@ -143,7 +148,7 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
         </details>
 
 
-        {error && <p className="r-error" role="alert">{error}</p>}
+        {error && <p ref={outcomeRef} className="r-error" role="alert">{error}</p>}
 
         <div className="r-create-go">
           <PrimaryButton theme={theme} type="submit" disabled={busy || blocked}>
@@ -166,13 +171,15 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
           </ol>
         )}
         {busy && <p className="r-note" aria-live="polite">This usually takes one to three minutes. You can leave this page; a note appears in the top bar when it is ready.</p>}
-        {job?.status === 'failed' && <p className="r-error" role="alert">{job.error}</p>}
+        {job?.status === 'failed' && <p ref={outcomeRef} className="r-error" role="alert">{job.error}</p>}
       </Panel>
 
       {job?.status === 'completed' && job.track && (
+        <div ref={outcomeRef}>
         <Panel theme={theme} className="r-made" style={{ padding: '4px 12px' }}>
           <TrackList theme={theme} tracks={[job.track]} currentId={currentId} playing={playing} onPlay={onPlay} />
         </Panel>
+        </div>
       )}
 
       <SectionTitle theme={theme} note={mine.length ? `${mine.length}` : undefined}>Your pieces</SectionTitle>

@@ -181,6 +181,9 @@ export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
                 ? <PrimaryButton theme={theme} onClick={close}>Done</PrimaryButton>
                 : <PrimaryButton theme={theme} onClick={() => setStep(3)} disabled={hs?.stage !== 'streaming'}>Continue</PrimaryButton>}
               {hs?.stage === 'failed' && <GhostButton theme={theme} onClick={() => setStep(1)}>Connect again</GhostButton>}
+              {simulated && step === 3 && hs?.stage === 'streaming' && (
+                <GhostButton theme={theme} onClick={() => signal.simulateDrop()}>Switch it off for 10 seconds</GhostButton>
+              )}
               <GhostButton theme={theme} onClick={disconnect}>Disconnect and use the recording</GhostButton>
             </div>
           </div>

@@ -22,6 +22,8 @@ import { SourceLine } from '../components/SignalSheet';
 import { Chip, GhostButton, PrimaryButton, SectionTitle } from '../ui/primitives';
 import { SERIF } from '../ui/type';
 import { useMediaEvents } from '../ui/hooks';
+import { useMediaSession } from '../audio/mediaSession';
+import { endFadeSeconds, endVolume } from '../audio/fade';
 
 // One-minute rounds exist only for checking the app (?short in the address).
 const SHORT = typeof location !== 'undefined' && new URLSearchParams(location.search).has('short');
@@ -36,6 +38,11 @@ const spoken = (s) => {
   return m ? `${m} min${r ? ` ${r} s` : ''}` : `${r} s`;
 };
 
+const PLAN_KEY = 'resonaite:plan';
+function loadPlan() {
+  try { return JSON.parse(localStorage.getItem(PLAN_KEY) || '{}') || {}; } catch { return {}; }
+}
+
 function notifyIfHidden(enabled, title, body) {
   if (!enabled || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
   try { new Notification(title, { body, icon: '/favicon.svg' }); } catch { /* not supported */ }
@@ -48,9 +55,14 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   const { controller, direction } = useControl();
 
   const [phase, setPhase] = useState('greeting');
-  const [sessionLen, setSessionLen] = useState(initialConfig?.sessionLen || 25);
-  const [breakLen, setBreakLen] = useState(initialConfig?.breakLen || 5);
-  const [rounds, setRounds] = useState(initialConfig?.rounds || 4);
+  // The last plan is remembered; a suggestion from Home replaces it.
+  const savedPlan = useRef(loadPlan()).current;
+  const [sessionLen, setSessionLen] = useState(initialConfig?.sessionLen || savedPlan.sessionLen || 25);
+  const [breakLen, setBreakLen] = useState(initialConfig?.breakLen || savedPlan.breakLen || 5);
+  const [rounds, setRounds] = useState(initialConfig?.rounds || savedPlan.rounds || 4);
+  useEffect(() => {
+    try { localStorage.setItem(PLAN_KEY, JSON.stringify({ sessionLen, breakLen, rounds })); } catch { /* private browsing */ }
+  }, [sessionLen, breakLen, rounds]);
   const [mode, setModeState] = useState(initialConfig?.mode || engine.mode);
   // Choosing a mode here sets the engine's mode too, so the whole app agrees on it.
   const setMode = useCallback((m) => { setModeState(m); engine.setMode(m); }, [engine]);
@@ -160,6 +172,11 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   // adds the seconds that actually passed (so a throttled background tab stays
   // right). A break with no break music counts on its own.
   const silentBreak = phase === 'break' && !breakAudio.current.src;
+  const lastRound = phase === 'session' && round >= rounds;
+  const fadeRef = useRef({ el: null, base: 1, seconds: 8 });
+  fadeRef.current = lastRound
+    ? { el: audio.current, base: 1, seconds: endFadeSeconds(mode) }
+    : phase === 'break' ? { el: breakAudio.current, base: 0.7, seconds: 5 } : { el: null, base: 1, seconds: 8 };
   const counting = running && (engine.sounding || silentBreak);
   const countingRef = useRef(counting);
   countingRef.current = counting;
@@ -172,7 +189,13 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
       const dt = Math.min(65, (now - lastTick.current) / 1000);
       lastTick.current = now;
       if (phaseRef.current === 'session') focusSeconds.current += dt;
-      setLeft((l) => Math.max(0, l - dt));
+      setLeft((l) => {
+        const next = Math.max(0, l - dt);
+        // The last round ends in a fade (long for sleep) instead of a cut; a break fades into the round.
+        const f = fadeRef.current;
+        if (f.el) f.el.volume = f.base * endVolume(next, f.seconds);
+        return next;
+      });
     }, 250);
     return () => window.clearInterval(id);
   }, [counting]);
@@ -237,9 +260,10 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
       void breakAudio.current.play().catch(() => {});
     }
     engine.setMode('relax');
+    if (mode !== 'sleep') void engine.bell();
     setPhase('break');
     setLeft(breakLen * 60);
-  }, [round, library, engine, breakLen]);
+  }, [round, library, engine, breakLen, mode]);
 
   const finish = useCallback((early) => {
     roundsDone.current = early ? roundsDone.current : rounds;
@@ -253,7 +277,9 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     onEnded?.(track);
     void close(null).then(() => data.refreshStats());
     onActiveChange(false);
-    notifyIfHidden(notify, 'Session complete', `${spoken(focusSeconds.current)} of ${PRESETS[mode].name}.`);
+    // Nothing pops up at the end of a sleep session.
+    if (mode !== 'sleep') notifyIfHidden(notify, 'Session complete', `${spoken(focusSeconds.current)} of ${PRESETS[mode].name}.`);
+    window.setTimeout(() => { audio.current.volume = 1; }, 0);
   }, [rounds, onActiveChange, notify, mode, close, engine, onEnded, track, data]);
 
   const nextRound = useCallback(() => {
@@ -262,6 +288,8 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     if (round >= rounds) { finish(false); return; }
     setRound((r) => r + 1);
     engine.setMode(mode);
+    audio.current.volume = 1;
+    if (mode !== 'sleep') void engine.bell();
     setPhase('session');
     setLeft(sessionLen * 60);
     setRunning(true);
@@ -289,6 +317,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
       return;
     }
     onPausedMain();
+    audio.current.volume = 1;
     modeBefore.current = engine.mode;
     engine.setMode(mode);
     engine.setActive(true);
@@ -312,7 +341,13 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   };
 
   const toggle = () => {
-    if (running) { want.current = null; setRunning(false); audio.current.pause(); breakAudio.current.pause(); }
+    if (running) {
+      want.current = null;
+      setRunning(false);
+      const el = phase === 'break' ? breakAudio.current : audio.current;
+      engine.pauseSoftly(el);
+      (el === audio.current ? breakAudio.current : audio.current).pause();
+    }
     else {
       setRunning(true);
       const el = phase === 'break' ? breakAudio.current : audio.current;
@@ -341,6 +376,18 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   useEffect(() => {
     if ((phase === 'greeting' || phase === 'config') && engine.mode !== mode) setModeState(engine.mode);
   }, [engine.mode, phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Lock screen, media keys and headphone buttons drive the session while it runs.
+  const inSession = phase === 'session' || phase === 'break';
+  const breakPiece = phase === 'break' ? library.find((t) => breakAudio.current.src.endsWith(t.streamUrl)) : null;
+  const shown = phase === 'break' ? (breakPiece ? { ...breakPiece, moodCategory: 'Relax' } : null) : track;
+  useMediaSession(inSession, shown ? { title: shown.title, artist: shown.artist, album: phase === 'break' ? `Break after round ${round}` : `${PRESETS[mode].name} session, round ${round} of ${rounds}`, mode: phase === 'break' ? 'relax' : mode } : null, running, {
+    play: () => { if (!running) toggle(); },
+    pause: () => { if (running) toggle(); },
+    stop: () => finish(true),
+    nexttrack: phase === 'session' ? () => step(1) : undefined,
+    previoustrack: phase === 'session' ? () => step(-1) : undefined,
+  });
 
   // Space and the arrow keys reach the session player while a session runs.
   useEffect(() => {

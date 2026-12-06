@@ -173,6 +173,9 @@ export function SignalProvider({ children }) {
     }
   }, [persist, stopCurrent, startTimers]);
 
+  /** Simulated headset only: switch it off for ten seconds to try the drop and the reconnection. */
+  const simulateDrop = useCallback(() => sources.current['headset-sim'].simulateDrop(10), []);
+
   /** Called by the engine when music starts or stops sounding. */
   const setListening = useCallback((on) => {
     if (listening.current === on) return;
@@ -213,9 +216,10 @@ export function SignalProvider({ children }) {
     selectSource,
     setManual,
     setListening,
+    simulateDrop,
     metricFor,
     subscribe,
-  }), [state, selectSource, setManual, setListening, metricFor, subscribe]);
+  }), [state, selectSource, setManual, setListening, simulateDrop, metricFor, subscribe]);
 
   return <SignalContext.Provider value={value}>{children}</SignalContext.Provider>;
 }

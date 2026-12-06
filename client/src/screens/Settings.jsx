@@ -283,6 +283,12 @@ export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, n
   const signal = useSignal();
   const engine = useEngine();
   const [still, toggleStill] = useStillScene();
+  const [bellOn, setBellOn] = useState(() => { try { return localStorage.getItem('resonaite:bell') !== 'off'; } catch { return true; } });
+  const toggleBell = () => {
+    const next = !bellOn;
+    setBellOn(next);
+    try { localStorage.setItem('resonaite:bell', next ? 'on' : 'off'); } catch { /* private browsing */ }
+  };
   const reduced = usePrefersReducedMotion();
   if (sub === 'account') return <Account theme={theme} user={user} onUserUpdate={onUserUpdate} onBack={() => setSub('main')} />;
   if (sub === 'about') return <About theme={theme} onBack={() => setSub('main')} />;
@@ -353,6 +359,16 @@ export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, n
           </span>
           <button type="button" role="switch" aria-checked={notify} aria-label="Tell me when a break or session ends" className="r-switch" onClick={onNotify}
             style={{ background: notify ? theme.colors.accent : theme.colors.glassBorder }}>
+            <span className="r-switch-knob" />
+          </button>
+        </div>
+        <div className="r-setrow">
+          <span>
+            <span className="r-switch-label">A soft bell between rounds</span>
+            <span className="r-note">When a round ends and when a break ends. Never in Sleep.</span>
+          </span>
+          <button type="button" role="switch" aria-checked={bellOn} aria-label="A soft bell between rounds" className="r-switch" onClick={toggleBell}
+            style={{ background: bellOn ? theme.colors.accent : theme.colors.glassBorder }}>
             <span className="r-switch-knob" />
           </button>
         </div>

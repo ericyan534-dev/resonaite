@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { useMediaEvents } from './ui/hooks';
+import { useMediaSession } from './audio/mediaSession';
 import { api, TOKEN_KEY } from './api';
 import { THEMES } from './theme/themes';
 import { SignalProvider, useSignal } from './signal/SignalContext';
@@ -145,10 +146,10 @@ function Shell() {
 
   const toggle = useCallback(() => {
     const a = audioRef.current;
-    if (!a.paused) { a.pause(); return; }
+    if (!a.paused) { engine.pauseSoftly(a); return; }
     if (current) void playTrack(current);
     else void playTrack(list[0], list);
-  }, [current, list, playTrack]);
+  }, [current, list, playTrack, engine]);
 
   // Attached once (see useMediaEvents): re-subscribing on every change lost the pause and the step at a piece's end.
   useMediaEvents(audioRef.current, {
@@ -157,6 +158,18 @@ function Shell() {
     emptied: () => setPlaying(!audioRef.current.paused),
     ended: () => { const a = audioRef.current; if (playMode === 'loop') { a.currentTime = 0; void a.play(); } else stepTrack(1); },
     error: () => { if (audioRef.current.src) setPlayError('This piece could not be loaded. The connection may have dropped; try again, or move on to the next piece.'); },
+  });
+
+  // Lock screen, media keys and headphone buttons drive the main player while no session runs.
+  useMediaSession(!sessionActive, current ? { title: current.title, artist: current.artist, album: current.moodCategory, mode: current.moodCategory?.toLowerCase() || engine.mode } : null, playing, {
+    play: () => { if (audioRef.current.paused) toggle(); },
+    pause: () => { if (!audioRef.current.paused) toggle(); },
+    stop: () => audioRef.current.pause(),
+    nexttrack: () => stepTrack(1),
+    previoustrack: () => stepTrack(-1),
+    seekto: (d) => { if (Number.isFinite(d.seekTime)) audioRef.current.currentTime = d.seekTime; },
+    seekbackward: (d) => { audioRef.current.currentTime = Math.max(0, audioRef.current.currentTime - (d.seekOffset || 10)); },
+    seekforward: (d) => { audioRef.current.currentTime += d.seekOffset || 10; },
   });
 
   // Where you left off: the track and position, saved every few seconds while it plays.

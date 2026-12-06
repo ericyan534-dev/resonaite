@@ -121,6 +121,49 @@ export class LiveAudio {
     });
   }
 
+  /**
+   * Pause an element without a click: the music fades over a fifth of a
+   * second first, then the element pauses and the input is restored for the
+   * next play.
+   */
+  async pauseSoftly(el: HTMLMediaElement, seconds = 0.2): Promise<void> {
+    if (el.paused || this.ctx.state !== 'running') { el.pause(); return; }
+    const g = this.input.gain;
+    const now = this.ctx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(0, now + seconds);
+    await new Promise((r) => window.setTimeout(r, seconds * 1000));
+    el.pause();
+    g.cancelScheduledValues(this.ctx.currentTime);
+    g.setValueAtTime(1, this.ctx.currentTime);
+  }
+
+  /**
+   * A soft bell between rounds and breaks: two quiet partials with a slow
+   * decay, straight to the output, not through the engine.
+   */
+  bell(level = 0.12): void {
+    if (this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const out = this.ctx.createGain();
+    out.gain.setValueAtTime(0, now);
+    out.gain.linearRampToValueAtTime(level, now + 0.01);
+    out.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+    out.connect(this.ctx.destination);
+    for (const [f, a] of [[660, 1], [1650, 0.25]] as const) {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.frequency.value = f;
+      g.gain.value = a;
+      o.connect(g).connect(out);
+      o.start(now);
+      o.stop(now + 3.3);
+      o.onended = () => { o.disconnect(); g.disconnect(); };
+    }
+    window.setTimeout(() => out.disconnect(), 3500);
+  }
+
   /** Pause every attached element (another tab started playing, or the graph cannot run). */
   pauseAll(): void {
     for (const el of this.elements) if (!el.paused) el.pause();

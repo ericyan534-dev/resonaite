@@ -107,6 +107,20 @@ export function EngineProvider({ children }) {
     return liveRef.current;
   }, [engineState]);
 
+  /** Pause with a short fade, as a music app does; falls back to a plain pause. */
+  const pauseSoftly = useCallback((el) => {
+    if (liveRef.current) void liveRef.current.pauseSoftly(el); else el.pause();
+  }, []);
+
+  /** A soft bell at the turn between a round and a break, if the listener wants one. */
+  const bell = useCallback(async () => {
+    try { if (localStorage.getItem('resonaite:bell') === 'off') return; } catch { /* private browsing */ }
+    const live = liveRef.current;
+    if (!live) return;
+    await live.resume();
+    live.bell();
+  }, []);
+
   /** Register an <audio> element so it plays through the engine. */
   const registerElement = useCallback((el) => {
     elements.current.add(el);
@@ -179,9 +193,9 @@ export function EngineProvider({ children }) {
     sounding,
     active, mode, bypass, exaggerate, adaptive,
     preset: PRESETS[mode],
-    ensureAudio, registerElement,
+    ensureAudio, registerElement, pauseSoftly, bell,
     setMode, setActive: setActiveMod, setBypass, setExaggerate, setAdaptive,
-  }), [ready, sounding, active, mode, bypass, exaggerate, adaptive, ensureAudio, registerElement,
+  }), [ready, sounding, active, mode, bypass, exaggerate, adaptive, ensureAudio, registerElement, pauseSoftly, bell,
     setMode, setActiveMod, setBypass, setExaggerate, setAdaptive]);
 
   // Changes every signal frame; only the displays read it.
