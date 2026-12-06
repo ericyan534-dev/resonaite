@@ -26,6 +26,7 @@ import { SERIF } from '../ui/type';
 import { useMediaEvents } from '../ui/hooks';
 import { useMediaSession } from '../audio/mediaSession';
 import { endFadeSeconds, endVolume } from '../audio/fade';
+import { PLACE, restLine, roundsLine } from './sessionWords';
 
 // One-minute rounds exist only for checking the app (?short in the address).
 const SHORT = typeof location !== 'undefined' && new URLSearchParams(location.search).has('short');
@@ -41,6 +42,14 @@ const spoken = (s) => {
 };
 
 const PLAN_KEY = 'resonaite:plan';
+/** A session left by closing or reloading the page: shown once on return. */
+const LEFT_KEY = 'resonaite:left-session';
+function loadLeft() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LEFT_KEY) || 'null');
+    return v && Date.now() - v.at < 7 * 864e5 ? v : null;
+  } catch { return null; }
+}
 function loadPlan() {
   try { return JSON.parse(localStorage.getItem(PLAN_KEY) || '{}') || {}; } catch { return {}; }
 }
@@ -57,6 +66,8 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   const { controller, direction, spec: lawSpec, baseline, calibration } = useControl();
 
   const [phase, setPhase] = useState('greeting');
+  const [left0, setLeft0] = useState(loadLeft);
+  const dismissLeft = () => { setLeft0(null); try { localStorage.removeItem(LEFT_KEY); } catch { /* private browsing */ } };
   // The last plan is remembered; a suggestion from Home replaces it.
   const savedPlan = useRef(loadPlan()).current;
   const [sessionLen, setSessionLen] = useState(initialConfig?.sessionLen || savedPlan.sessionLen || 25);
@@ -156,9 +167,24 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   }, [playlist, track, play]);
 
   // Attached once (see useMediaEvents), so the step to the next piece is never lost mid-event.
+  // Pieces that failed in a row: when every piece has failed, stop trying and say so.
+  const failures = useRef(0);
   useMediaEvents(audio.current, {
     ended: () => step(1),
-    error: () => { if (audio.current.src) setError('A track failed to load; the next one is playing.'); step(1); },
+    playing: () => { failures.current = 0; },
+    error: () => {
+      if (!audio.current.src) return;
+      failures.current += 1;
+      if (failures.current >= Math.max(1, playlist.length)) {
+        want.current = null;
+        setRunning(false);
+        setError('None of the pieces could be loaded. Check the connection, then press play to try again.');
+        failures.current = 0;
+        return;
+      }
+      setError('A piece failed to load; the next one is playing.');
+      step(1);
+    },
   });
 
   // Paused from outside the page (headphone button, lock screen, the OS),
@@ -183,13 +209,13 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   // music is actually sounding (a stalled load does not use up the round), and
   // adds the seconds that actually passed (so a throttled background tab stays
   // right). A break with no break music counts on its own.
-  const silentBreak = phase === 'break' && !breakAudio.current.src;
+  // A break counts by the clock whether or not its music plays (research P3: the audio clock may be suspended).
   const lastRound = phase === 'session' && round >= rounds;
   const fadeRef = useRef({ el: null, base: 1, seconds: 8 });
   fadeRef.current = lastRound
     ? { el: audio.current, base: 1, seconds: endFadeSeconds(mode) }
     : phase === 'break' ? { el: breakAudio.current, base: 0.7, seconds: 5 } : { el: null, base: 1, seconds: 8 };
-  const counting = running && (engine.sounding || silentBreak);
+  const counting = running && (engine.sounding || phase === 'break');
   const countingRef = useRef(counting);
   countingRef.current = counting;
   useEffect(() => {
@@ -253,6 +279,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   useEffect(() => {
     const leave = () => {
       if (!sessionId.current || !['session', 'break'].includes(phaseRef.current)) return;
+      try { localStorage.setItem(LEFT_KEY, JSON.stringify({ seconds: Math.round(focusSeconds.current), at: Date.now() })); } catch { /* private browsing */ }
       // Saving twice is harmless: the second write carries the same values.
       apiKeepalive(`/api/sessions/${sessionId.current}`, 'PATCH', {
         durationSeconds: Math.round(focusSeconds.current), roundsCompleted: roundsDone.current, moodAfter: null, rings: ringsRef.current,
@@ -276,7 +303,8 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
       want.current = breakAudio.current;
       void breakAudio.current.play().catch(() => {});
     }
-    engine.setMode('relax');
+    // A break is a rest from the pulse too: the piece plays as recorded (research C1, C6).
+    engine.setResting(true);
     if (mode !== 'sleep') void engine.bell();
     setPhase('break');
     setLeft(breakLen * 60);
@@ -291,6 +319,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     setSummary({ seconds: Math.round(focusSeconds.current), rounds: roundsDone.current, early });
     setTraceRows(trace.current.slice());
     engine.cancelCalibration();
+    engine.setResting(false);
     setPhase('complete');
     engine.setMode(mode);
     onEnded?.(track);
@@ -306,6 +335,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     breakAudio.current.pause();
     if (round >= rounds) { finish(false); return; }
     setRound((r) => r + 1);
+    engine.setResting(false);
     engine.setMode(mode);
     audio.current.volume = 1;
     if (mode !== 'sleep') void engine.bell();
@@ -336,6 +366,8 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
       return;
     }
     onPausedMain();
+    dismissLeft();
+    failures.current = 0;
     audio.current.volume = 1;
     modeBefore.current = engine.mode;
     engine.setMode(mode);
@@ -417,7 +449,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     registerSessionControls(phase === 'session' || phase === 'break' ? { toggle, next: () => step(1), prev: () => step(-1) } : null);
   });
 
-  useEffect(() => () => { audio.current.pause(); breakAudio.current.pause(); }, []);
+  useEffect(() => () => { audio.current.pause(); breakAudio.current.pause(); engine.setResting(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Learning is offered with a real or stand-in signal and the adaptive law on; by default only when there is no baseline yet.
   const canLearn = signal.sourceId !== 'manual' && engine.adaptive;
@@ -432,6 +464,12 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
         <header className="r-arrival r-arrival-sm">
           <h1 className="r-display" style={{ fontFamily: SERIF }}>Sessions</h1>
           <p className="r-lede">Choose a mode and how long. Each minute you play grows a ring.</p>
+          {left0 && (
+            <p className="r-note r-left-note" role="status">
+              Your last session stopped after {spoken(left0.seconds)} when the page closed. It is saved in your rings.{' '}
+              <button type="button" className="r-linkbtn" onClick={dismissLeft}>Dismiss</button>
+            </p>
+          )}
         </header>
 
         <section className="r-start" aria-label="Plan the session">
@@ -572,7 +610,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
             <span>{running ? 'until the next round' : 'paused'}</span>
           </div>
         </div>
-        <p className="r-session-track" style={{ fontFamily: SERIF }}>A slower piece, through Relax.</p>
+        <p className="r-session-track" style={{ fontFamily: SERIF }}>A slower piece, without the pulse.</p>
         <div className="r-session-actions">
           <PrimaryButton theme={theme} onClick={nextRound}>{round >= rounds ? 'Finish' : 'Start the next round now'}</PrimaryButton>
           <GhostButton theme={theme} onClick={toggle}>{running ? 'Pause' : 'Resume'}</GhostButton>
@@ -600,12 +638,17 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
         </div>
         <div className="r-summary-body">
           <p className="r-eyebrow">{PRESETS[mode].name} · saved to your rings</p>
-          <h1 className="r-display" style={{ fontFamily: SERIF }}>{summary?.early ? 'Session ended' : 'Session complete'}</h1>
-          <dl className="r-stats r-stats-3">
-            <div><dt>Played</dt><dd>{summary ? spoken(summary.seconds) : '–'}</dd></div>
-            <div><dt>Rounds</dt><dd>{summary ? `${summary.rounds} of ${rounds}` : '–'}</dd></div>
-            <div><dt>Mean depth</dt><dd>×{meanDepth.toFixed(2)}</dd></div>
-          </dl>
+          {/* The end is a rest, not a report: the time and the place first, the numbers on request. */}
+          <h1 className="r-display r-summary-title" style={{ fontFamily: SERIF }}>{summary ? `${restLine(summary.seconds)} ${PLACE[theme.id] || 'outside'}.` : 'Session saved.'}</h1>
+          <p className="r-lede">{summary ? roundsLine(summary, rounds) : ''}</p>
+          <details className="r-disclose r-summary-details">
+            <summary>Details</summary>
+            <dl className="r-stats r-stats-3">
+              <div><dt>Listened</dt><dd>{summary ? spoken(summary.seconds) : '–'}</dd></div>
+              <div><dt>Rounds finished</dt><dd>{summary ? `${summary.rounds} of ${rounds}` : '–'}</dd></div>
+              <div><dt>Pulse, on average</dt><dd>{meanDepth ? `${meanDepth.toFixed(2)} × preset` : 'preset'}</dd></div>
+            </dl>
+          </details>
           <fieldset className="r-fieldset" style={{ marginTop: 18 }}><legend>How do you feel now? <span className="r-optional">Optional</span></legend>
             <div className="r-chip-row" role="group" aria-label="Mood after">
               {MOODS.map((m) => <Chip key={m} theme={theme} on={moodAfter === m} onClick={() => chooseMoodAfter(m)}>{MOOD_LABEL[m]}</Chip>)}

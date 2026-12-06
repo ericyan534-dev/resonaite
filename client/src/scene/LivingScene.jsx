@@ -160,7 +160,7 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
     land: landFrom(theme.colors),
     mode,
     ...(() => {
-      const d = sceneDrive({ playing, sounding: engine.sounding, active: engine.active, bypass: engine.bypass, rateHz: engine.preset.rateHz });
+      const d = sceneDrive({ playing, sounding: engine.sounding, active: engine.active, bypass: engine.bypass || engine.resting, rateHz: engine.preset.rateHz });
       return { playing: d.listen, pulseHz: d.pulseHz };
     })(),
     bed: applied.bed,

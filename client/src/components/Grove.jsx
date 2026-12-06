@@ -161,7 +161,7 @@ export function Grove({ theme, tracks, library, currentId, playing, onPlay }) {
       <canvas ref={ref} aria-hidden="true" style={{ cursor: hover ? 'pointer' : 'default' }}
         onMouseMove={(e) => setHover(hit(e)?.id ?? null)} onMouseLeave={() => setHover(null)}
         onClick={(e) => { const t = hit(e); if (t) onPlay(t, tracks); }} />
-      <figcaption className="r-key">
+      <figcaption className="r-legend">
         <span>Taller · longer</span><span>In leaf · saved</span><span>Lit tip · liked</span><span>Swaying · playing</span>
       </figcaption>
     </figure>

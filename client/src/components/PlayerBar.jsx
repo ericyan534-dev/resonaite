@@ -5,7 +5,7 @@
  * button or slider with a name.
  */
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, ListEnd, Pause, Play, Repeat1, Shuffle, SkipBack, SkipForward, Volume2 } from 'lucide-react';
 import { TideLine } from './TideLine';
 import { useEngine } from '../audio/EngineContext';
 import { useSignal } from '../signal/SignalContext';
@@ -42,7 +42,8 @@ export function PlayerBar({
 
   const [expanded, setExpanded] = useState(false);
   const total = dur || currentTrack?.durationSeconds || 0;
-  const ModeIcon = playMode === 'loop' ? Repeat1 : playMode === 'shuffle' ? Shuffle : Repeat;
+  // In order plays the list once and stops; Repeat one and Shuffle carry on.
+  const ModeIcon = playMode === 'loop' ? Repeat1 : playMode === 'shuffle' ? Shuffle : ListEnd;
   const modLabel = engine.active ? `${engine.preset.name} ${engine.preset.rateHz} Hz${engine.bypass ? ', bypassed' : ''}${engine.exaggerate ? ', ×4' : ''}` : 'Modulation off';
 
   return (

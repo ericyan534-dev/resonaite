@@ -526,7 +526,7 @@ input[type='range'] { accent-color: var(--accent); height: 24px; cursor: pointer
 .r-section-title .r-h2 { color: #f1f6f2; }
 .r-page .r-panel { background: rgba(4,9,7,0.38) !important; border-color: rgba(255,255,255,0.08) !important; box-shadow: none; }
 .r-page .r-row { border-color: rgba(255,255,255,0.08) !important; }
-.r-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; font-size: 14px; color: var(--text-dim); }
+.r-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; font-size: 14px; color: var(--text-dim); }
 .r-link-quiet { color: var(--text-dim); font-size: 15px; }
 
 /* Your rings */
@@ -724,3 +724,5 @@ input[type='range'] { height: 44px; }
   /* A real gutter on phones. */
   .r-page { padding: 0 16px; }
 }
+.r-summary-title { font-size: clamp(38px, 4.4vw, 58px); }
+.r-summary-details { margin-top: 10px; }

@@ -138,7 +138,8 @@ export function Meadow({ theme, height = 120 }) {
       <canvas ref={ref} style={{ height }} aria-hidden="true" />
       <figcaption className="r-note">
         The last minute, one blade per reading: taller is higher {spec.metricLabel.toLowerCase()}, brighter asked for a deeper pulse.
-        {latest ? ` Now ${latest.x.toFixed(2)}, depth ×${latest.depthMul.toFixed(2)} on the curve.` : ' Waiting for the first reading.'}
+        {/* The numbers live once, beside the band power and the law; the meadow is the picture. */}
+        {latest ? '' : ' Waiting for the first reading.'}
       </figcaption>
     </figure>
   );

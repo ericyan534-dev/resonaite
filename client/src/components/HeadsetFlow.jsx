@@ -51,6 +51,8 @@ export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
   const [error, setError] = useState('');
   const ref = useRef(null);
   const close = useCallback(() => onClose(), [onClose]);
+  // First, so it records what opened the sheet before focus moves into it.
+  useDialogFocus(ref, show);
   useEscape(show, close);
   const supported = signal.headsetAvailable;
   const hs = signal.headset;
@@ -69,7 +71,6 @@ export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
   }, [show, startSimulated]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (show) ref.current?.querySelector('h2')?.focus(); }, [show, step]);
-  useDialogFocus(ref, show);
 
   // Good contact held for three seconds moves the flow on.
   useEffect(() => {

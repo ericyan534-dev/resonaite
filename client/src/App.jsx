@@ -47,6 +47,7 @@ const CAMERA = {
   settings: { pan: 4.8, horizon: 0.44 },
 };
 const PLAY_MODES = ['sequential', 'loop', 'shuffle'];
+const atListEnd = (list, current) => Boolean(current) && list.length > 0 && list[list.length - 1].id === current.id;
 
 function Shell() {
   const engine = useEngine();
@@ -159,9 +160,21 @@ function Shell() {
     play: () => setPlaying(true),
     pause: () => setPlaying(false),
     emptied: () => setPlaying(!audioRef.current.paused),
-    ended: () => { const a = audioRef.current; if (playMode === 'loop') { a.currentTime = 0; void a.play(); } else stepTrack(1); },
+    ended: () => {
+      const a = audioRef.current;
+      if (playMode === 'loop') { a.currentTime = 0; void a.play(); return; }
+      // In order, the list plays once and then stops, as players do (research T6).
+      if (playMode === 'sequential' && atListEnd(list, current)) return;
+      stepTrack(1);
+    },
     error: () => { if (audioRef.current.src) setPlayError('This piece could not be loaded. The connection may have dropped; try again, or move on to the next piece.'); },
   });
+
+  // While an instrument sheet is open the page behind it is out of reach for keyboards and screen readers.
+  const shoreOpen = modOpen || signalOpen || headsetOpen;
+  useEffect(() => {
+    for (const el of [document.getElementById('content'), document.querySelector('.r-topbar')]) if (el) el.inert = shoreOpen;
+  }, [shoreOpen]);
 
   // Lock screen, media keys and headphone buttons drive the main player while no session runs.
   useMediaSession(!sessionActive, current ? { title: current.title, artist: current.artist, album: current.moodCategory, mode: current.moodCategory?.toLowerCase() || engine.mode } : null, playing, {
@@ -352,7 +365,7 @@ function Shell() {
               </div>
             )}
             <main id="content" tabIndex={-1}>
-              {page === 'home' && <Home theme={theme} user={user} resume={resume} onResume={resumePlay} {...listProps} onAlbumOpen={openAlbum} onSessionStart={startSession}
+              {page === 'home' && <Home theme={theme} user={user} resume={resume} sessionActive={sessionActive} onOpenSession={() => go('session')} onResume={resumePlay} {...listProps} onAlbumOpen={openAlbum} onSessionStart={startSession}
                 onOpenSessions={() => go('session')} onOpenLibrary={() => go('library')} />}
               <div hidden={page !== 'session'}>
                 <Session theme={theme} initialConfig={sessionConfig} notify={notify} onActiveChange={setSessionActive} onConnectHeadset={openHeadset}
@@ -380,9 +393,9 @@ function Shell() {
                 playMode={playMode} onPlayMode={() => setPlayMode((m) => PLAY_MODES[(PLAY_MODES.indexOf(m) + 1) % 3])}
                 speed={speed} onSpeed={() => setSpeed((s) => SPEEDS[(SPEEDS.indexOf(s) + 1) % SPEEDS.length])}
                 onOpenMod={() => setModOpen((o) => !o)} onOpenSignal={() => setSignalOpen(true)} modOpen={modOpen} />
-            ) : page !== 'session' && (
+            ) : page !== 'session' && page !== 'home' && (
               <div className="r-player r-player-note" style={{ background: `${theme.colors.bg1}e6`, borderColor: theme.colors.glassBorder }}>
-                <p>A session is playing.</p>
+                <p>{engine.sounding ? 'A session is playing.' : 'A session is paused.'}</p>
                 <button type="button" className="r-pill" onClick={() => go('session')} style={{ borderColor: theme.colors.accent, color: theme.colors.accent }}>Go to the session</button>
               </div>
             )}

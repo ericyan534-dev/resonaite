@@ -48,6 +48,8 @@ export function EngineProvider({ children }) {
   const [mode, setModeState] = useState(saved.mode);
   const [bypass, setBypassState] = useState(false);
   const [exaggerate, setExaggerateState] = useState(false);
+  // A session's break: the music may play, but the pulse rests.
+  const [resting, setRestingState] = useState(false);
   const [adaptive, setAdaptiveState] = useState(saved.adaptive);
   const [controller, setController] = useState(initialState());
   const [ready, setReady] = useState(false);
@@ -66,8 +68,8 @@ export function EngineProvider({ children }) {
   const soundingRef = useRef(false);
   const controllerRef = useRef(controller);
 
-  const stateRef = useRef({ active, mode, bypass, exaggerate, adaptive });
-  stateRef.current = { active, mode, bypass, exaggerate, adaptive };
+  const stateRef = useRef({ active, mode, bypass, exaggerate, adaptive, resting });
+  stateRef.current = { active, mode, bypass, exaggerate, adaptive, resting };
 
   // Baseline calibration: a minute of readings sets the law to the person.
   const [baselines, setBaselines] = useState(loadBaselines);
@@ -84,7 +86,7 @@ export function EngineProvider({ children }) {
     const s = stateRef.current;
     const preset = PRESETS[s.mode];
     const ctl = s.adaptive ? controllerRef.current : initialState();
-    return { preset, targets: targetsFor(preset, ctl), bypass: !s.active || s.bypass, exaggerate: s.exaggerate };
+    return { preset, targets: targetsFor(preset, ctl), bypass: !s.active || s.bypass || s.resting, exaggerate: s.exaggerate };
   }, []);
 
   const push = useCallback(() => {
@@ -168,6 +170,12 @@ export function EngineProvider({ children }) {
   const setBypass = useCallback((on) => {
     setBypassState(on);
     stateRef.current = { ...stateRef.current, bypass: on };
+    push();
+  }, [push]);
+
+  const setResting = useCallback((on) => {
+    setRestingState(on);
+    stateRef.current = { ...stateRef.current, resting: on };
     push();
   }, [push]);
 
@@ -283,12 +291,12 @@ export function EngineProvider({ children }) {
     live: liveRef,
     ready,
     sounding,
-    active, mode, bypass, exaggerate, adaptive,
+    active, mode, bypass, exaggerate, adaptive, resting,
     preset: PRESETS[mode],
     ensureAudio, registerElement, pauseSoftly, bell,
     startCalibration, cancelCalibration, clearBaseline,
-    setMode, setActive: setActiveMod, setBypass, setExaggerate, setAdaptive,
-  }), [ready, sounding, active, mode, bypass, exaggerate, adaptive, ensureAudio, registerElement, pauseSoftly, bell,
+    setMode, setActive: setActiveMod, setBypass, setExaggerate, setAdaptive, setResting,
+  }), [ready, sounding, active, mode, bypass, exaggerate, adaptive, resting, setResting, ensureAudio, registerElement, pauseSoftly, bell,
     startCalibration, cancelCalibration, clearBaseline,
     setMode, setActiveMod, setBypass, setExaggerate, setAdaptive]);
 
@@ -296,7 +304,7 @@ export function EngineProvider({ children }) {
   const control = useMemo(() => {
     const preset = PRESETS[mode];
     const ctl = adaptive ? controller : initialState();
-    const st = { preset, targets: targetsFor(preset, ctl), bypass: !active || bypass, exaggerate };
+    const st = { preset, targets: targetsFor(preset, ctl), bypass: !active || bypass || resting, exaggerate };
     // `applied` is what the engine would add while music plays; `resting` says it is adding nothing now.
     const key = baselineKey(signal.sourceId, mode);
     const baseline = signal.sourceId === 'manual' ? null : baselines[key] || null;
@@ -306,7 +314,7 @@ export function EngineProvider({ children }) {
       // The law as it applies to this person: the preset's, or moved to their baseline.
       spec, baseline, calibration: calibration && calibration.key === key ? calibration : null,
     };
-  }, [mode, adaptive, controller, active, bypass, exaggerate, sounding, baselines, calibration, signal.sourceId]);
+  }, [mode, adaptive, controller, active, bypass, exaggerate, resting, sounding, baselines, calibration, signal.sourceId]);
 
   return (
     <EngineContext.Provider value={value}>

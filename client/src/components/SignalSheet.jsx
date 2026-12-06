@@ -28,7 +28,7 @@ const NOTES = {
 const fmtClock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const DIRECTION = { deepening: 'deepening the pulse', holding: 'holding the preset', easing: 'easing the pulse' };
 
-export function SourceLine({ theme, compact = false }) {
+export function SourceLine({ theme, compact = false, named = true }) {
   const signal = useSignal();
   const poor = signal.quality !== 'good';
   let meta = '';
@@ -40,7 +40,7 @@ export function SourceLine({ theme, compact = false }) {
   return (
     <p className="r-source" aria-live="polite" style={{ color: theme.colors.textDim }}>
       <span className="r-led" data-state={poor ? 'poor' : signal.resting && !signal.sourceId.startsWith('headset') ? 'paused' : 'on'} aria-hidden="true" />
-      <span className="r-source-k">Signal</span>
+      {named && <span className="r-source-k">Signal</span>}
       <strong style={{ color: theme.colors.text }}>{signal.label}</strong>
       {!compact && meta && <span>{meta}</span>}
       {poor && <span style={{ color: '#ffb199' }}>{signal.quality === 'none' ? 'no contact: the depth holds, then eases back to the preset' : 'poor contact, holding the last setting'}</span>}
@@ -56,10 +56,11 @@ export function SignalSheet({ show, onClose, theme, onConnectHeadset }) {
   const close = useCallback(() => onClose(), [onClose]);
   useEscape(show, close);
 
+  // First, so it records what opened the sheet before focus moves into it.
+  useDialogFocus(sheetRef, show);
   useEffect(() => {
     if (show) sheetRef.current?.querySelector('button, [role="slider"]')?.focus();
   }, [show]);
-  useDialogFocus(sheetRef, show);
 
   if (!show) return null;
   const spec = lawSpec;
@@ -78,7 +79,7 @@ export function SignalSheet({ show, onClose, theme, onConnectHeadset }) {
                 <X size={18} />
               </button>
             </header>
-            <SourceLine theme={theme} />
+            <SourceLine theme={theme} named={false} />
             {signal.status && <p className="r-note" role="status">{signal.status}</p>}
 
             <fieldset className="r-seg" aria-label="Signal source">

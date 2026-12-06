@@ -60,9 +60,10 @@ export function ModulationPanel({ theme, show, onClose, onOpenSignal, playing })
   const engine = useEngine();
   const ref = useRef(null);
   const close = useCallback(() => onClose(), [onClose]);
+  // First, so it records what opened the sheet before focus moves into it.
+  useDialogFocus(ref, show);
   useEscape(show, close);
   useEffect(() => { if (show) ref.current?.querySelector('button')?.focus(); }, [show]);
-  useDialogFocus(ref, show);
   if (!show) return null;
 
   return (

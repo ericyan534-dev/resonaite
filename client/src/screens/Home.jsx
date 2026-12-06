@@ -26,7 +26,7 @@ export { suggestedMode };
 
 const planLine = (cfg) => `${cfg.rounds > 1 ? `${cfg.rounds} × ` : ''}${cfg.sessionLen} minutes${cfg.rounds > 1 ? `, ${cfg.breakLen}-minute breaks` : ''}`;
 
-export function Home({ theme, user, resume, currentId, playing, onPlay, onResume, onAlbumOpen, onSessionStart, onOpenSessions, onOpenLibrary }) {
+export function Home({ theme, user, resume, sessionActive = false, onOpenSession, currentId, playing, onPlay, onResume, onAlbumOpen, onSessionStart, onOpenSessions, onOpenLibrary }) {
   const data = useData();
   const hour = Math.floor(hourNow());
   const greet = hour < 5 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -38,7 +38,8 @@ export function Home({ theme, user, resume, currentId, playing, onPlay, onResume
   const albumTracks = album ? data.tracks.filter((t) => t.albumId === album.id) : [];
   const mine = data.tracks.filter((t) => t.source === 'generated');
   const sessions = data.stats?.recentSessions || [];
-  const resumable = resume && resume.track && !playing;
+  // While a session runs, Home offers only the way back to it; the main player waits.
+  const resumable = resume && resume.track && !playing && !sessionActive;
 
   return (
     <div className="r-main r-page r-page-home">
@@ -51,7 +52,9 @@ export function Home({ theme, user, resume, currentId, playing, onPlay, onResume
             : <>{p.name}, {planLine(cfg)}.</>}
         </p>
         <div className="r-actions">
-          {resumable ? (
+          {sessionActive ? (
+            <PrimaryButton theme={theme} onClick={onOpenSession}><Play size={18} aria-hidden="true" /> Back to the session</PrimaryButton>
+          ) : resumable ? (
             <>
               <PrimaryButton theme={theme} onClick={onResume}><Play size={18} aria-hidden="true" /> Continue listening</PrimaryButton>
               <button type="button" className="r-linkbtn" onClick={() => onSessionStart(cfg)}>or start a {p.name} session</button>
