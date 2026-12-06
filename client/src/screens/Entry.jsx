@@ -7,7 +7,8 @@ import { useState } from 'react';
 import { Play } from 'lucide-react';
 import { apiJson, TOKEN_KEY } from '../api';
 import { PrintRoom } from '../components/PrintRoom';
-import { PRINTS, plateURL } from '../scene/prints';
+import { MovingPrint } from '../scene/ListeningPrint';
+import { PRINTS } from '../scene/prints';
 import { Mark } from '../components/Mark';
 import { PrimaryButton } from '../ui/primitives';
 import { SERIF } from '../ui/type';
@@ -79,11 +80,11 @@ export function Entry({ theme, onEnter, onUnlockAudio, onThemeChange }) {
         <div className="r-entry-brand"><Mark size={30} /><span style={{fontFamily: SERIF}}>resonaite</span></div>
         <PrintRoom theme={theme} onSelect={onThemeChange} />
       </header>
-      <div className="r-gallery-paper" style={{
+      <div className="r-gallery-paper" data-print={theme.id} style={{
         backgroundImage: `url(/landscapes/${theme.id}-proof.webp)`,
-        backgroundPosition: `${print.focus*100}% 50%`,
+        '--proof-position': `${print.focus*100}% 50%`,
       }}>
-        <img key={theme.id} src={plateURL(theme.id)} alt={print.alt} fetchPriority="high" style={{objectPosition: `${print.focus*100}% 50%`}} />
+        <MovingPrint key={theme.id} id={theme.id} />
       </div>
       {mode === 'choose' ? <footer className="r-gallery-caption">
         <div><p className="r-print-medium">{print.medium}</p><h1 style={{fontFamily: SERIF}}>{print.name}</h1></div>

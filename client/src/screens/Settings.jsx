@@ -268,14 +268,13 @@ function HowItWorks({ theme, onBack }) {
         music’s level, and mist comes in while a headset has poor contact.
       </p>) : (
         <p>Each landscape is an original digital print. In the listening room the light takes a tint from the time of day.
-          While music plays, its level and modulation stir the lake, surf, cloud or desert air. The signal steers the pace.
+          Water, cloud and airborne sand move as soon as you enter. During playback the music and the selected signal gently change the pace.
           Turn off Moving scenes to keep the print still.</p>
       )}
       <p>
         In a session, each minute you play lays down a growth ring around the clock: wider where the pulse went deeper, lighter
         where the signal sat higher. The Sessions page keeps the rings of every session you finish. The button in a scene’s corner
-        holds every scene still, and with reduced motion set on your device they are painted once and stay still. On a device
-        that draws them slowly, the scenes first use fewer pixels, then a simpler picture without cloud.
+        holds every scene still, and with reduced motion set on your device they are painted once and stay still. {document.documentElement.dataset.edition && 'On a device that draws them slowly, the scenes first use fewer pixels, then a simpler picture without cloud.'}
       </p>
       <h2 className="r-h2" style={{ fontFamily: SERIF }}>The rates</h2>
       <p>

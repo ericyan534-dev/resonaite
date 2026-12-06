@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Images, X } from 'lucide-react';
+import { MovingPrint, notifyLandscapeRoom } from '../scene/ListeningPrint';
 import { PRINTS, plateURL } from '../scene/prints';
 
 // Native modal supplies focus containment, Escape and focus return. A listener can
@@ -12,8 +13,10 @@ export function PrintRoom({ theme, onSelect }) {
   useLayoutEffect(() => {
     if (open && !room.current.open) {
       room.current.showModal();
+      notifyLandscapeRoom();
       room.current.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
     }
+    return () => { if (open) queueMicrotask(notifyLandscapeRoom); };
   }, [open]);
   const choose = () => {
     if (id !== theme.id) onSelect(id);
@@ -30,7 +33,7 @@ export function PrintRoom({ theme, onSelect }) {
           <button type="button" className="r-room-close" aria-label="Close landscapes" onClick={() => room.current.close()}><X size={21} /></button>
         </header>
         <figure style={{ backgroundImage: `url(/landscapes/${id}-proof.webp)` }}>
-          <img key={id} width="1672" height="941" src={plateURL(id)} alt={print.alt} />
+          <MovingPrint key={id} id={id} view="gallery" />
         </figure>
         <footer>
           <div role="group" aria-label="Preview a landscape" className="r-room-choices">

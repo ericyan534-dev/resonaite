@@ -854,9 +854,32 @@ html[data-edition=letter] .r-coll-head h1{font-style:italic}
 }
 .r-gallery-head { padding:clamp(12px,2.1vh,25px) 0; }
 .r-gallery-head .r-entry-brand { margin:0; gap:10px; font-size:28px; }
-.r-gallery-paper { min-height:0; position:relative; background-size:cover; }
-.r-gallery-paper img, .r-listening-print img, .r-listening-print canvas { display:block; width:100%; height:100%; object-fit:cover; }
-.r-gallery-paper img { position:absolute; inset:0; }
+.r-gallery-paper { min-height:0; position:relative; background-size:cover; background-position:var(--proof-position); }
+/* The preserved print holds the crop until the first moving frame arrives. */
+.r-moving-print { position:absolute; inset:0; }
+.r-moving-print :is(.r-print-poster,.r-print-film) {
+  position:absolute; inset:0; width:100%; height:100%; display:block;
+  object-fit:cover; object-position:var(--print-position);
+}
+.r-print-film { opacity:0; pointer-events:none; }
+.r-print-film[data-ready] { opacity:1; }
+/* The summit and its reflection sit at opposite edges of the lithograph. */
+@media (min-width:761px) {
+  .r-gallery-paper[data-print="mountain"] {
+    container-type:size; background-size:contain; background-repeat:no-repeat; background-position:center;
+  }
+  .r-gallery-paper[data-print="mountain"] .r-moving-entry {
+    width:min(100cqw, 177.68cqh); margin-inline:auto;
+  }
+}
+.r-plate-motion {
+  position:absolute; right:12px; bottom:12px; display:inline-flex; align-items:center; gap:7px;
+  min-height:36px; padding:0 11px; color:#fff; background:#111914df; border:1px solid #ffffff60;
+  border-radius:4px; font:500 13px/1 'IBM Plex Sans',sans-serif;
+}
+.r-plate-motion:focus-visible { outline:2px solid white; outline-offset:2px; }
+@media (pointer:coarse) { .r-plate-motion { min-height:44px; } }
+@media (prefers-reduced-motion:no-preference) { .r-print-film { transition:opacity 220ms ease; } }
 .r-gallery-caption { padding:clamp(18px,2.8vh,36px) 0 clamp(20px,3.5vh,43px); }
 .r-gallery-caption h1 { font-weight:400; font-size:clamp(50px,6vw,104px); letter-spacing:-.045em; line-height:.95; margin:.12em 0 0; }
 .r-print-medium, .r-room-layout header p { color:#d3d2c5; font-size:14px; }
@@ -879,7 +902,8 @@ html[data-edition=letter] .r-coll-head h1{font-style:italic}
 .r-room-layout header p { margin:4px 0 0; }
 .r-room-close { width:44px; border:1px solid #82867c; border-radius:50%; }
 .r-room-layout figure { margin:0; background-position:center; background-size:contain; background-repeat:no-repeat; }
-.r-room-layout figure img { display:block; width:100%; height:min(66dvh,60vw); object-fit:contain; }
+.r-room-layout figure { position:relative; height:min(66dvh,60vw); }
+.r-moving-gallery :is(.r-print-poster,.r-print-film) { object-fit:contain; object-position:center; }
 .r-room-layout footer { margin-top:14px; }
 .r-room-choices { display:flex; flex-wrap:wrap; gap:7px; }
 .r-room-choices button { padding:4px 10px 4px 4px; border:1px solid transparent; border-radius:3px; }
@@ -888,7 +912,7 @@ html[data-edition=letter] .r-coll-head h1{font-style:italic}
 .r-room-use { padding:0 16px; background:#f1ecd9; color:#1e241f; border-radius:100px; font-weight:600; }
 .r-top-right .r-room-open { background:#15221eeb; }
 .r-place-head .r-room-open { margin-block:10px; }
-.r-listening-print, .r-listening-print canvas, .r-print-light { position:absolute; inset:0; pointer-events:none; }
+.r-listening-print, .r-print-light { position:absolute; inset:0; pointer-events:none; }
 .r-listening-print { z-index:0; }
 .r-print-light { z-index:1; background:var(--sky-horizon); opacity:.065; mix-blend-mode:soft-light; }
 @media(max-width:700px) {
@@ -902,7 +926,7 @@ html[data-edition=letter] .r-coll-head h1{font-style:italic}
   .r-room-layout footer { flex-direction:column; align-items:stretch; }
   .r-room-choices { display:grid; grid-template-columns:1fr 1fr; }
   .r-room-choices button { justify-content:flex-start; }
-  .r-room-layout figure img { height:auto; max-height:55dvh; }
+  .r-room-layout figure { height:auto; aspect-ratio:1672/941; max-height:55dvh; }
   .r-print-room { width:100vw; }
 }
 @media(max-width:360px) {

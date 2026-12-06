@@ -12,7 +12,7 @@
   "status_url": "https://resonaite.liqianyan.com/api/status",
   "accent": "#95D5B2",
   "before_you_open": "It plays music, so headphones help. One click on Start listening opens a guest account and starts the music; no headset is needed.",
-  "provenance": "Built at HackMIT China with LinkScape, then rebuilt as a listening app. Four original digital print studies accompany its music. While a track plays, its level and modulation animate the water, cloud or desert air. A recorded example, simulation, manual dial or MindWave headset can steer the audio engine. The library credits the musicians and licenses for its fifteen pieces.",
+  "provenance": "Built at HackMIT China with LinkScape, then rebuilt as a listening app. Four original prints move as you browse. Ripples cross Fir Lake, foam curls around Headland, cloud drifts over Snow Lake and wind lifts sand from Dunes. The music gently changes their pace. A recorded example, simulation, manual dial or MindWave headset can steer the audio engine. The library credits the musicians and licenses for its fifteen pieces.",
   "shots": [
     {
       "file": "shot-1.png",
@@ -27,7 +27,7 @@
     {
       "file": "shot-3.png",
       "label": "Listening room",
-      "alt": "Sleep by Scott Buckley plays against the Headland sea arch, with a pause control and a track position."
+      "alt": "A piece by Scott Buckley plays in front of the Headland sea arch. The player shows the track position and a pause control."
     },
     {
       "file": "shot-4.png",
@@ -35,5 +35,5 @@
       "alt": "The library offers albums of listening music and playlists."
     }
   ],
-  "poster_alt": "A Relax session at dusk on the headland: the round's timer inside its growth ring, the piece playing and its controls, on a soft darkening over the sea."
+  "poster_alt": "A piece by Scott Buckley plays in front of the Headland sea arch."
 }

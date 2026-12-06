@@ -92,7 +92,7 @@ Create is switched off until `.env` holds the two generation keys named in [`.en
 
 | Path | What it is |
 | --- | --- |
-| [`client/`](client) | The React app: the engine ([`src/engine/`](client/src/engine)), the control law ([`src/control/`](client/src/control)), the signal sources ([`src/signal/`](client/src/signal)) and the painted scenes, one WebGL shader for all four places ([`src/scene/`](client/src/scene)) |
+| [`client/`](client) | The React app, its [audio engine](client/src/engine), [control law](client/src/control), [signal sources](client/src/signal) and [moving landscapes](client/src/scene/ListeningPrint.jsx). The [film renderer](client/tools/render_landscapes.py) builds four looping films from the [original prints](portfolio/landscape-masters). |
 | [`server/`](server) | Node and Express with SQLite through sql.js: accounts, guest accounts, the library, playlists, sessions with their rings, and generation with daily limits |
 | [`edge/`](edge) | The Cloudflare Worker in front of it all: the built app, the music with byte ranges, and a guarded proxy for the API |
 | [`presets/`](presets) | The three modes, one file for both engines |
