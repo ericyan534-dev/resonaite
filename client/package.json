@@ -4,19 +4,39 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --port 4550 --strictPort",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview --port 4551 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "record-session": "vite-node scripts/record-session.ts",
+    "lint": "eslint .",
+    "figure": "vite-node tools/render-passage.ts && python3 tools/figure.py",
+    "parity": "vite-node tools/parity-render.ts && cd ../server/python && python3 -m pytest -q tests/test_parity.py"
   },
   "dependencies": {
-    "lucide-react": "^0.263.1",
+    "@fontsource-variable/newsreader": "^5.3.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "lucide-react": "^1.88.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^26.6.11",
     "@types/react": "^18.2.43",
     "@types/react-dom": "^18.2.17",
-    "@vitejs/plugin-react": "^4.2.1",
-    "vite": "^5.0.8"
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "happy-dom": "^21.0.4",
+    "node-web-audio-api": "^2.3.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.1",
+    "vite-node": "^6.0.0",
+    "vitest": "^5.1.2"
   }
 }

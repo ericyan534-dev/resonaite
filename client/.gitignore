@@ -1,0 +1,5 @@
+node_modules/
+dist/
+public/audio/
+tools/out/
+.audio-cache/

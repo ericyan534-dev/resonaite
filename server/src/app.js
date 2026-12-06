@@ -1,84 +1,64 @@
+/**
+ * The Resonaite API. In production it sits behind the Cloudflare Worker at
+ * resonaite.liqianyan.com, which serves the front end and the music library
+ * as static files and forwards /api/* here with x-edge-secret.
+ */
 const express = require('express');
-const cors = require('cors');
-const path = require('path');
-const fs = require('fs');
-const authRoutes = require('./routes/auth');
-const trackRoutes = require('./routes/tracks');
+const config = require('./config/env');
+const { createGuard } = require('./middleware/edgeGuard');
+const { createAuthRouter } = require('./routes/auth');
+const { router: trackRoutes } = require('./routes/tracks');
 const albumRoutes = require('./routes/albums');
 const libraryRoutes = require('./routes/library');
-const generateRoutes = require('./routes/generate');
-const processRoutes = require('./routes/process');
-const userRoutes = require('./routes/users');
+const playlistRoutes = require('./routes/playlists');
+const { router: userRoutes } = require('./routes/users');
 const sessionRoutes = require('./routes/sessions');
+const { createGenerateRouter, usage } = require('./routes/generate');
 const errorHandler = require('./middleware/errorHandler');
 
-const app = express();
-const isProduction = process.env.NODE_ENV === 'production';
+const VERSION = process.env.APP_VERSION || 'dev';
 
-// CORS middleware
-app.use(cors({
-  origin: isProduction
-    ? true  // Allow all origins in production (Cloud Run handles this)
-    : ['http://localhost:5173', 'http://localhost:3000', 'http://127.0.0.1:5173'],
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
-}));
+/**
+ * @param {object} [options]
+ * @param {boolean} [options.edgeGuard] Require x-edge-secret (default: on in production).
+ * @param {object} [options.generateDeps] Fetch and sleep, injectable for tests.
+ */
+function createApp(options = {}) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', false);
+  const guardOn = options.edgeGuard ?? config.isProduction();
+  const guard = createGuard(options.guard || {});
 
-// Body parsing middleware - 50MB limit for audio
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
+  app.use(express.json({ limit: '64kb' }));
 
-// Static file serving - serve uploads directory at /audio/ path
-app.use('/audio', express.static(path.join(__dirname, '../uploads')));
-
-// Routes
-app.use('/auth', authRoutes);
-app.use('/api/tracks', trackRoutes);
-app.use('/api/albums', albumRoutes);
-app.use('/api/library', libraryRoutes);
-app.use('/api/generate', generateRoutes);
-app.use('/api/process', processRoutes);
-app.use('/api/users', userRoutes);
-app.use('/api/sessions', sessionRoutes);
-
-// Health check endpoint
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
-
-// ── Production: serve client static files ───────────────
-// In development, Vite dev server handles the client on port 5173
-// Only serve dist in production to avoid stale cached files
-const clientDistPath = path.join(__dirname, '../../client/dist');
-if (isProduction && fs.existsSync(clientDistPath)) {
-  // Serve static assets with no-cache headers for HTML to ensure fresh loads
-  app.use(express.static(clientDistPath, {
-    setHeaders: (res, filePath) => {
-      if (filePath.endsWith('.html')) {
-        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-      }
-    }
-  }));
-
-  // SPA fallback — all non-API routes serve index.html
-  app.get('*', (req, res) => {
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    res.sendFile(path.join(clientDistPath, 'index.html'));
+  app.get('/healthz', (req, res) => res.json({ ok: true }));
+  app.get('/api/status', (req, res) => {
+    const u = usage('-');
+    res.json({
+      ok: true,
+      version: VERSION,
+      mode: guard.killSwitch ? 'off' : 'live',
+      generation: { enabled: u.enabled, perAccountPerDay: u.perAccount, globalRemainingToday: u.globalRemaining },
+      checkedAt: new Date().toISOString(),
+    });
   });
-} else if (!isProduction) {
-  // Dev mode — Vite dev server handles client on port 5173
-  // Only API routes are served from this Express server on port 3001
-  app.use((req, res) => {
-    res.status(404).json({ error: 'Not Found. In dev mode, access the app at http://localhost:5173' });
-  });
-} else {
-  app.use((req, res) => {
-    res.status(404).json({ error: 'Not Found' });
-  });
+
+  if (guardOn) app.use(guard.express());
+  else app.use((req, res, next) => { req.clientIp = req.socket.remoteAddress || 'local'; next(); });
+
+  app.use('/api/auth', createAuthRouter());
+  app.use('/api/tracks', trackRoutes);
+  app.use('/api/albums', albumRoutes);
+  app.use('/api/library', libraryRoutes);
+  app.use('/api/playlists', playlistRoutes);
+  app.use('/api/users', userRoutes);
+  app.use('/api/sessions', sessionRoutes);
+  app.use('/api/generate', createGenerateRouter(options.generateDeps));
+
+  app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
+  app.use(errorHandler);
+  return app;
 }
 
-// Error handler middleware (must be last)
-app.use(errorHandler);
-
-module.exports = app;
+module.exports = { createApp };

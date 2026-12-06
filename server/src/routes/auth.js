@@ -1,230 +1,146 @@
 const express = require('express');
-const router = express.Router();
-const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const { getDb } = require('../config/database');
 const config = require('../config/env');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, signToken } = require('../middleware/auth');
+const { createLimiter } = require('../middleware/rateLimit');
 
-/**
- * POST /auth/register
- * Register a new user
- * Body: { email, password, displayName? }
- */
-router.post('/register', async (req, res, next) => {
-  try {
-    const { email, password, displayName } = req.body;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const GUEST_DOMAIN = 'guest.resonaite.invalid';
+const BCRYPT_COST = 12;
 
-    // Validation
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password required' });
-    }
+function publicUser(row) {
+  const guest = row.is_guest === 1;
+  return {
+    id: row.id,
+    email: guest ? null : row.email,
+    displayName: row.display_name,
+    theme: row.theme,
+    isGuest: guest,
+    createdAt: row.created_at,
+  };
+}
 
-    // Email format validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return res.status(400).json({ error: 'Invalid email format' });
-    }
+function loadUser(id) {
+  return getDb().prepare(
+    'SELECT id, email, display_name, theme, mood, preferences_json, is_guest, created_at FROM users WHERE id = ?',
+  ).get(id);
+}
 
-    // Password length validation
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
-    }
+function validateCredentials(email, password) {
+  if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
+    return 'Enter an email address and a password.';
+  }
+  if (email.length > 200 || !EMAIL.test(email)) return 'That email address does not look right.';
+  if (password.length < 8) return 'Use a password of at least 8 characters.';
+  if (password.length > 200) return 'That password is too long.';
+  return null;
+}
 
-    const db = getDb();
+function cleanName(name, fallback) {
+  const n = typeof name === 'string' ? name.trim().slice(0, 60) : '';
+  return n || fallback;
+}
 
-    // Check if user exists
-    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
-    if (existing) {
-      return res.status(409).json({ error: 'Email already registered' });
-    }
+function createAuthRouter() {
+  const router = express.Router();
+  const authLimit = createLimiter({ limit: config.AUTH_PER_HOUR, windowMs: 3_600_000 }).middleware();
+  const guestLimit = createLimiter({ limit: config.GUEST_PER_HOUR, windowMs: 3_600_000 }).middleware();
 
-    // Hash password
-    const passwordHash = await bcrypt.hash(password, 12);
-
-    // Create user
-    const userId = uuidv4();
-    db.prepare(`
-      INSERT INTO users (id, email, password_hash, display_name, theme, preferences_json)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(userId, email, passwordHash, displayName || 'User', 'forest', '{}');
-
-    // Generate JWT
-    const token = jwt.sign({ id: userId, email }, config.JWT_SECRET, {
-      expiresIn: config.JWT_EXPIRY
-    });
-
-    // Return user and token
-    res.status(201).json({
-      token,
-      user: {
-        id: userId,
-        email,
-        displayName: displayName || 'User',
-        theme: 'forest'
+  router.post('/register', authLimit, async (req, res, next) => {
+    try {
+      const email = String(req.body.email || '').trim().toLowerCase();
+      const { password } = req.body;
+      const problem = validateCredentials(email, password);
+      if (problem) return res.status(400).json({ error: problem });
+      const db = getDb();
+      if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) {
+        return res.status(409).json({ error: 'An account with that email already exists. Sign in instead.' });
       }
-    });
-  } catch (err) {
-    next(err);
-  }
-});
+      const id = uuidv4();
+      const hash = await bcrypt.hash(password, BCRYPT_COST);
+      db.prepare(
+        'INSERT INTO users (id, email, password_hash, display_name, theme, preferences_json, is_guest, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)',
+      ).run(id, email, hash, cleanName(req.body.displayName, email.split('@')[0]), 'forest', '{}', new Date().toISOString());
+      res.status(201).json({ token: signToken({ id }), user: publicUser(loadUser(id)) });
+    } catch (err) { next(err); }
+  });
 
-/**
- * POST /auth/login
- * Login with email and password
- * Body: { email, password }
- */
-router.post('/login', async (req, res, next) => {
-  try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password required' });
-    }
-
-    const db = getDb();
-
-    // Find user by email
-    const user = db.prepare('SELECT id, email, password_hash, display_name, theme FROM users WHERE email = ?').get(email);
-
-    if (!user) {
-      return res.status(401).json({ error: 'Invalid email or password' });
-    }
-
-    // Verify password
-    const passwordMatch = await bcrypt.compare(password, user.password_hash);
-    if (!passwordMatch) {
-      return res.status(401).json({ error: 'Invalid email or password' });
-    }
-
-    // Generate JWT
-    const token = jwt.sign({ id: user.id, email: user.email }, config.JWT_SECRET, {
-      expiresIn: config.JWT_EXPIRY
-    });
-
-    res.json({
-      token,
-      user: {
-        id: user.id,
-        email: user.email,
-        displayName: user.display_name,
-        theme: user.theme
+  router.post('/login', authLimit, async (req, res, next) => {
+    try {
+      const email = String(req.body.email || '').trim().toLowerCase();
+      const { password } = req.body;
+      if (!email || typeof password !== 'string' || !password) {
+        return res.status(400).json({ error: 'Enter your email address and password.' });
       }
-    });
-  } catch (err) {
-    next(err);
-  }
-});
+      const row = getDb().prepare('SELECT id, password_hash, is_guest FROM users WHERE email = ?').get(email);
+      const ok = row && row.is_guest !== 1 && await bcrypt.compare(password, row.password_hash);
+      if (!ok) return res.status(401).json({ error: 'That email and password do not match an account.' });
+      res.json({ token: signToken({ id: row.id }), user: publicUser(loadUser(row.id)) });
+    } catch (err) { next(err); }
+  });
 
-/**
- * GET /auth/me
- * Get current user (requires authentication)
- */
-router.get('/me', authenticate, (req, res, next) => {
-  try {
-    const db = getDb();
-    const user = db.prepare(`
-      SELECT id, email, display_name, theme, mood, preferences_json, created_at
-      FROM users WHERE id = ?
-    `).get(req.user.id);
+  /**
+   * One click into the app: a real account with a random identity and no
+   * password anyone knows. It keeps library, playlists and sessions like any
+   * other account, and can be saved later with an email and password.
+   */
+  router.post('/guest', guestLimit, async (req, res, next) => {
+    try {
+      const id = uuidv4();
+      const email = `${id}@${GUEST_DOMAIN}`;
+      const hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 8);
+      getDb().prepare(
+        'INSERT INTO users (id, email, password_hash, display_name, theme, preferences_json, is_guest, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)',
+      ).run(id, email, hash, 'Guest', 'forest', '{}', new Date().toISOString());
+      res.status(201).json({ token: signToken({ id }), user: publicUser(loadUser(id)) });
+    } catch (err) { next(err); }
+  });
 
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    res.json({
-      id: user.id,
-      email: user.email,
-      displayName: user.display_name,
-      theme: user.theme,
-      mood: user.mood,
-      preferences: JSON.parse(user.preferences_json),
-      createdAt: user.created_at
-    });
-  } catch (err) {
-    next(err);
-  }
-});
-
-/**
- * POST /auth/dev-login
- * Quick login as dev user — only available in development mode.
- * No email/password needed. Just POST to this endpoint.
- */
-router.post('/dev-login', (req, res, next) => {
-  try {
-    if (process.env.NODE_ENV === 'production') {
-      return res.status(404).json({ error: 'Not Found' });
-    }
-
-    const db = getDb();
-    const user = db.prepare(
-      'SELECT id, email, display_name, theme FROM users WHERE email = ?'
-    ).get('dev@resonaite.local');
-
-    if (!user) {
-      return res.status(500).json({ error: 'Dev user not found. Run: npm run seed' });
-    }
-
-    const token = jwt.sign({ id: user.id, email: user.email }, config.JWT_SECRET, {
-      expiresIn: config.JWT_EXPIRY
-    });
-
-    res.json({
-      token,
-      user: {
-        id: user.id,
-        email: user.email,
-        displayName: user.display_name,
-        theme: user.theme
+  /** Turn the guest account in use into a normal one, keeping everything in it. */
+  router.post('/claim', authLimit, authenticate, async (req, res, next) => {
+    try {
+      if (!req.user.isGuest) return res.status(400).json({ error: 'This account already has an email address.' });
+      const email = String(req.body.email || '').trim().toLowerCase();
+      const problem = validateCredentials(email, req.body.password);
+      if (problem) return res.status(400).json({ error: problem });
+      const db = getDb();
+      if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) {
+        return res.status(409).json({ error: 'An account with that email already exists.' });
       }
-    });
-  } catch (err) {
-    next(err);
-  }
-});
+      const hash = await bcrypt.hash(req.body.password, BCRYPT_COST);
+      db.prepare(
+        'UPDATE users SET email = ?, password_hash = ?, display_name = ?, is_guest = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+      ).run(email, hash, cleanName(req.body.displayName, email.split('@')[0]), req.user.id);
+      res.json({ token: signToken({ id: req.user.id }), user: publicUser(loadUser(req.user.id)) });
+    } catch (err) { next(err); }
+  });
 
-/**
- * POST /auth/change-password
- * Change password for the authenticated user
- * Body: { currentPassword, newPassword }
- */
-router.post('/change-password', authenticate, async (req, res, next) => {
-  try {
-    const { currentPassword, newPassword } = req.body;
+  router.get('/me', authenticate, (req, res) => {
+    res.json(publicUser(loadUser(req.user.id)));
+  });
 
-    if (!currentPassword || !newPassword) {
-      return res.status(400).json({ error: 'Current password and new password are required' });
-    }
+  router.post('/change-password', authLimit, authenticate, async (req, res, next) => {
+    try {
+      if (req.user.isGuest) return res.status(400).json({ error: 'Save this guest account with an email address first.' });
+      const { currentPassword, newPassword } = req.body;
+      if (typeof newPassword !== 'string' || newPassword.length < 8) {
+        return res.status(400).json({ error: 'Use a new password of at least 8 characters.' });
+      }
+      const db = getDb();
+      const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
+      if (typeof currentPassword !== 'string' || !(await bcrypt.compare(currentPassword, row.password_hash))) {
+        return res.status(401).json({ error: 'The current password is not right.' });
+      }
+      db.prepare('UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+        .run(await bcrypt.hash(newPassword, BCRYPT_COST), req.user.id);
+      res.json({ success: true });
+    } catch (err) { next(err); }
+  });
 
-    if (newPassword.length < 6) {
-      return res.status(400).json({ error: 'New password must be at least 6 characters' });
-    }
+  return router;
+}
 
-    if (currentPassword === newPassword) {
-      return res.status(400).json({ error: 'New password must be different from current password' });
-    }
-
-    const db = getDb();
-    const user = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
-
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    const passwordMatch = await bcrypt.compare(currentPassword, user.password_hash);
-    if (!passwordMatch) {
-      return res.status(401).json({ error: 'Current password is incorrect' });
-    }
-
-    const newHash = await bcrypt.hash(newPassword, 12);
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newHash, req.user.id);
-
-    res.json({ message: 'Password updated successfully' });
-  } catch (err) {
-    next(err);
-  }
-});
-
-module.exports = router;
+module.exports = { createAuthRouter, publicUser, GUEST_DOMAIN };

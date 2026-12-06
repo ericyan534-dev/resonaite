@@ -1,32 +1,13 @@
 /**
- * Express error handler middleware
- * Catches and formats all errors as JSON responses
+ * JSON errors. Internal messages are shown only in development; production
+ * clients get a generic sentence, and logs carry no request content.
  */
-
-function errorHandler(err, req, res, next) {
-  const isDev = process.env.NODE_ENV === 'development';
-
-  // Log error for debugging
-  if (isDev) {
-    console.error('Error:', err);
-  }
-
-  // Extract status code and message
+function errorHandler(err, req, res, _next) {
   const status = err.status || err.statusCode || 500;
-  const message = err.message || 'Internal Server Error';
-
-  // Build response
-  const response = {
-    error: message,
-    status
-  };
-
-  // Include stack trace in development
-  if (isDev && err.stack) {
-    response.stack = err.stack;
-  }
-
-  res.status(status).json(response);
+  const dev = process.env.NODE_ENV === 'development';
+  if (status >= 500) console.error(`[error] ${req.method} ${req.baseUrl || ''} ${status}: ${err.message}`);
+  const expose = status < 500 || dev;
+  res.status(status).json({ error: expose ? err.message : 'Something went wrong on the server. Try again in a moment.' });
 }
 
 module.exports = errorHandler;

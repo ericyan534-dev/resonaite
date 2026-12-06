@@ -1,0 +1,37 @@
+# From the platform edge template, with the CSP set to what this app loads.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), geolocation=(), microphone=(), serial=(self)
+  Cross-Origin-Opener-Policy: same-origin
+
+# Small files at the root revalidate every time.
+/*.json
+  Cache-Control: public, max-age=0, must-revalidate
+/sessions/*
+  Cache-Control: public, max-age=0, must-revalidate
+/*.svg
+  Cache-Control: public, max-age=0, must-revalidate
+/*.png
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Tracks are renamed when they change, so they cache for a week.
+/audio/*
+  Cache-Control: public, max-age=604800
+
+# The page itself, with a charset on its type. Cloudflare Web Analytics adds its
+# beacon to the page at the edge; the policy above allows exactly that script.
+/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate
+
+/index.html
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate

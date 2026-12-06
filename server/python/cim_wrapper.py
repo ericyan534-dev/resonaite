@@ -50,6 +50,28 @@ def main():
         os.makedirs(args.output_dir, exist_ok=True)
 
         # Get preset
+        # The three modes the app plays (focus, relax, sleep) render with the
+        # browser engine's CIM from the shared preset file, so a file made here
+        # sounds as the app does. The older named protocols still run below.
+        if args.preset in ('focus', 'relax', 'sleep'):
+            import numpy as np
+            import soundfile as sf
+            from resonaite_modulation.core.cim import load_presets, render
+            x, sr = sf.read(args.input, always_2d=True)
+            if x.shape[1] == 1:
+                x = np.repeat(x, 2, axis=1)
+            y = render(x[:, :2], sr, load_presets()[args.preset])
+            peak = float(np.max(np.abs(y))) or 1.0
+            out_path = os.path.join(args.output_dir, f'cim_{args.preset}.wav')
+            sf.write(out_path, y / max(1.0, peak / 0.98), sr)
+            print(json.dumps({
+                'success': True,
+                'output_path': out_path,
+                'engine': 'cim',
+                'processing_time_seconds': round(time.time() - start_time, 2),
+            }))
+            return
+
         if args.preset not in PRESET_REGISTRY:
             available = ', '.join(PRESET_REGISTRY.keys())
             raise ValueError(f'Unknown preset: {args.preset}. Available: {available}')

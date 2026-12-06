@@ -1,67 +1,60 @@
 /**
- * Environment configuration
- * Centralizes all environment variables with defaults
+ * Environment configuration. Every value the server reads comes from here.
  */
+const crypto = require('crypto');
 
 const NODE_ENV = process.env.NODE_ENV || 'development';
+const int = (name, fallback) => {
+  const v = Number.parseInt(process.env[name] ?? '', 10);
+  return Number.isFinite(v) ? v : fallback;
+};
 
-// Never fall back to a hardcoded signing key in production: this file is public,
-// so a default secret would let anyone forge authentication tokens.
+// Never fall back to a fixed signing key: this file is public, so a default
+// secret would let anyone forge tokens. Production refuses to start without
+// JWT_SECRET; development gets a random key per process.
 function requireJwtSecret() {
   if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
-
   if (NODE_ENV === 'production') {
-    throw new Error(
-      'JWT_SECRET is not set. Refusing to start in production with an insecure default. ' +
-      'Generate one with: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"'
-    );
+    throw new Error('JWT_SECRET is not set. Refusing to start in production without it.');
   }
-
-  // Development: a random key per process, so tokens stop working on restart.
-  console.warn('[config] JWT_SECRET unset: using a random key for this development process.');
-  return require('crypto').randomBytes(32).toString('hex');
+  return crypto.randomBytes(32).toString('hex');
 }
 
 module.exports = {
-  PORT: process.env.PORT || 3001,
+  PORT: process.env.PORT || 4560,
   NODE_ENV,
 
-  // Authentication
   JWT_SECRET: requireJwtSecret(),
-  JWT_EXPIRY: process.env.JWT_EXPIRY || '7d',
+  JWT_EXPIRY: process.env.JWT_EXPIRY || '30d',
 
-  // Database
-  DATABASE_PATH: process.env.DATABASE_PATH || './db/resonaite.db',
+  // SQLite file (sql.js). On Fly this lives on the mounted volume.
+  DATABASE_PATH: process.env.DATABASE_PATH || '',
+  // Generated audio downloaded from the provider.
+  GENERATED_DIR: process.env.GENERATED_DIR || '',
+  // The library manifest (tracks.json) the database is seeded from.
+  LIBRARY_MANIFEST: process.env.LIBRARY_MANIFEST || '',
 
-  // Google Cloud Storage — audio files
-  GCS_ENABLED: process.env.GCS_ENABLED === 'true',
-  GCS_BUCKET: process.env.GCS_BUCKET || '',
-  GCS_PROJECT_ID: process.env.GCS_PROJECT_ID || '',
-  GCS_KEY_PATH: process.env.GCS_KEY_PATH || '',
-
-  // Suno AI music generation (via api.kie.ai)
+  // Suno through api.kie.ai, and Gemini for prompt shaping.
   SUNO_API_KEY: process.env.SUNO_API_KEY || '',
-  SUNO_MODEL: process.env.SUNO_MODEL || 'V5',
-
-  // Google Cloud Platform — Lyria 2 (legacy, kept for reference)
-  LYRIA_ENABLED: process.env.LYRIA_ENABLED === 'true',
-  GCP_PROJECT_ID: process.env.GCP_PROJECT_ID || '',
-  GCP_REGION: process.env.GCP_REGION || 'us-central1',
-  GCP_CREDENTIALS_PATH: process.env.GCP_CREDENTIALS_PATH || './gcp-service-account.json',
-
-  // Gemini API (prompt processing + enhancement)
+  SUNO_MODEL: process.env.SUNO_MODEL || 'V6_MINI',
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
+  GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite',
 
-  // CIM Pipeline
-  PYTHON_PATH: process.env.PYTHON_PATH || 'python3',
-  CIM_PIPELINE_PATH: process.env.CIM_PIPELINE_PATH || './python/resonaite_modulation',
+  // Generation limits, enforced on the server.
+  GEN_PER_ACCOUNT_DAY: int('GEN_PER_ACCOUNT_DAY', 1),
+  GEN_GLOBAL_DAY: int('GEN_GLOBAL_DAY', 4),
+  GEN_DISABLED: process.env.GEN_DISABLED === '1',
+  GEN_PROMPT_MAX: int('GEN_PROMPT_MAX', 400),
 
-  // Validation helpers
+  // Per-address limits inside the app (the edge has its own).
+  AUTH_PER_HOUR: int('AUTH_PER_HOUR', 30),
+  GUEST_PER_HOUR: int('GUEST_PER_HOUR', 10),
+  GEN_REQUESTS_PER_HOUR: int('GEN_REQUESTS_PER_HOUR', 6),
+
   isDevelopment() {
     return this.NODE_ENV === 'development';
   },
-
   isProduction() {
     return this.NODE_ENV === 'production';
-  }
+  },
 };
