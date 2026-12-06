@@ -378,11 +378,16 @@ def render(plate, maps, noise, place, phase):
                 if source > 0.001 and abs(c) < 0.115:
                     gust = cloud(noise, 2.9 * x - phase * 2, 7 * y + 0.10 * sin(angle))
                     thread = cloud(noise, 3.8 * x - phase * 3, 15 * y + 0.11 * cos(angle * 2))
-                    width = 0.010 + 0.060 * smooth(0.13, 0.54, x)
-                    height = c + 0.011 * sin(7 * x - angle) * smooth(0.14, 0.4, x)
-                    plume = exp(-(((height + (gust - 0.5) * width * 2.1) / width) ** 2))
-                    veil = source * plume * smooth(0.17, 0.70, gust) * (0.34 + 0.32 * thread)
-                    red, green, blue = 255.0, 219.0, 154.0
+                    spread = smooth(0.13, 0.47, x)
+                    width = 0.008 + 0.042 * spread
+                    # The gust travels away from the lip. A dense ochre core
+                    # curls under an illuminated edge and breaks into grains.
+                    gust_height = 0.026 * spread * sin(23 * x - 2 * angle + 2.2 * gust)
+                    height = c + gust_height + (gust - 0.5) * width * 2.0
+                    plume = exp(-((height / width) ** 2))
+                    veil = source * plume * (0.23 + 0.62 * smooth(0.19, 0.70, gust))
+                    edge = smooth(-0.18, 0.67, -height / width + 0.55 * (thread - 0.5))
+                    red, green, blue = 185 + 70 * edge, 116 + 111 * edge, 72 + 101 * edge
                 if a > 0 and b < 0:
                     across = smooth(0.0, 0.025, a) * (1 - smooth(-0.022, 0.0, b))
                     grain = cloud(noise, 3.2 * x - phase * 3, 9 * y - 0.6 * x)
