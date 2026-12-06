@@ -41,3 +41,21 @@ export function traceSummary(rows: TraceRow[]): { seconds: number; withSignal: n
   const mean = rows.length ? rows.reduce((s, r) => s + r.depthMul, 0) / rows.length : 1;
   return { seconds: rows.length, withSignal: good.length, meanDepthMul: mean };
 }
+
+/** At most `max` points of [seconds, reading or null, depth multiplier], evenly spaced, for the server. */
+export function compactTrace(rows: TraceRow[], max = 600): [number, number | null, number][] {
+  const step = Math.max(1, Math.ceil(rows.length / max));
+  const out: [number, number | null, number][] = [];
+  for (let i = 0; i < rows.length; i += step) {
+    const r = rows[i] as TraceRow;
+    out.push([r.t, r.metric !== null && r.quality === 'good' ? Math.round(r.metric * 1000) / 1000 : null, Math.round((r.bypass ? 0 : r.depthMul) * 100) / 100]);
+  }
+  return out;
+}
+
+/** A stored trace back as rows the chart can draw. */
+export function rowsFromCompact(points: [number, number | null, number][]): TraceRow[] {
+  return points.map(([t, metric, depthMul]) => ({
+    t, round: 1, metric, quality: metric === null ? 'none' : 'good', source: '', depthMul, depth: 0, bypass: false, exaggerate: false,
+  }));
+}

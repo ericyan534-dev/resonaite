@@ -726,3 +726,5 @@ input[type='range'] { height: 44px; }
 }
 .r-summary-title { font-size: clamp(38px, 4.4vw, 58px); }
 .r-summary-details { margin-top: 10px; }
+.r-record-trace summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; color: var(--text-dim); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--text) 30%, transparent); }
+.r-record-trace[open] { grid-column: 1 / -1; width: 100%; }

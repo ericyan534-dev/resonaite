@@ -37,6 +37,18 @@ test('sessions log the time actually spent', async (t) => {
     assert.ok(!raw.includes('dropped'));
   });
 
+  await t.test('a session keeps a compact trace, numbers only, for its owner', async () => {
+    const s = await request(app).post('/api/sessions').set(g.auth).send({ presetName: 'relax' }).expect(201);
+    db.prepare('UPDATE sessions SET started_at = ? WHERE id = ?').run(new Date(Date.now() - 65_000).toISOString(), s.body.sessionId);
+    const trace = [[1, 0.31234, 1.234], [2, null, 1.5], [3, 'x', 99], 'junk', ...Array.from({ length: 700 }, (_, i) => [i + 4, 0.3, 1])];
+    await request(app).patch(`/api/sessions/${s.body.sessionId}`).set(g.auth).send({ durationSeconds: 60, trace }).expect(200);
+    const got = (await request(app).get(`/api/sessions/${s.body.sessionId}/trace`).set(g.auth).expect(200)).body.trace;
+    assert.deepEqual(got.slice(0, 3), [[1, 0.312, 1.23], [2, null, 1.5], [3, null, 8]]);
+    assert.ok(got.length <= 600);
+    const other = await guest(app);
+    await request(app).get(`/api/sessions/${s.body.sessionId}/trace`).set(other.auth).expect(404);
+  });
+
   await t.test('an unfinished session is not counted', async () => {
     const before = (await request(app).get('/api/sessions/stats').set(g.auth)).body.totalSessions;
     await request(app).post('/api/sessions').set(g.auth).send({ presetName: 'sleep' }).expect(201);

@@ -22,6 +22,25 @@ function cleanRings(raw) {
   return out.length ? JSON.stringify(out) : null;
 }
 
+/**
+ * A session's trace for its chart: at most 600 points of [seconds, reading
+ * (or null without one), depth multiplier]. Numbers only, clamped; anything
+ * else is dropped. The client downsamples before sending.
+ */
+const TRACE_MAX = 600;
+function cleanTrace(raw) {
+  if (!Array.isArray(raw)) return null;
+  const out = [];
+  for (const p of raw.slice(0, TRACE_MAX)) {
+    if (!Array.isArray(p)) continue;
+    const t = Math.round(Math.min(86400, Math.max(0, Number(p[0]) || 0)));
+    const m = p[1] === null || p[1] === undefined || !Number.isFinite(Number(p[1])) ? null : Math.round(Math.min(2, Math.max(0, Number(p[1]))) * 1000) / 1000;
+    const d = Math.round(Math.min(8, Math.max(0, Number(p[2]) || 0)) * 100) / 100;
+    out.push([t, m, d]);
+  }
+  return out.length ? JSON.stringify(out) : null;
+}
+
 const mood = (m) => (m === null || m === undefined ? null : MOODS.includes(m) ? m : undefined);
 
 router.post('/', authenticate, (req, res, next) => {
@@ -54,8 +73,8 @@ router.patch('/:id', authenticate, (req, res, next) => {
     const rounds = Number.isInteger(req.body.roundsCompleted) && req.body.roundsCompleted >= 0 ? Math.min(req.body.roundsCompleted, 12) : null;
     db.prepare(`UPDATE sessions SET ended_at = ?, duration_seconds = COALESCE(?, duration_seconds),
       rounds_completed = COALESCE(?, rounds_completed), mood_after = COALESCE(?, mood_after),
-      rings_json = COALESCE(?, rings_json) WHERE id = ?`)
-      .run(new Date().toISOString(), duration, rounds, after, cleanRings(req.body.rings), s.id);
+      rings_json = COALESCE(?, rings_json), trace_json = COALESCE(?, trace_json) WHERE id = ?`)
+      .run(new Date().toISOString(), duration, rounds, after, cleanRings(req.body.rings), cleanTrace(req.body.trace), s.id);
     res.json({ success: true, durationSeconds: duration });
   } catch (err) { next(err); }
 });
@@ -80,6 +99,15 @@ router.get('/stats', authenticate, (req, res, next) => {
         rings: s.rings_json ? JSON.parse(s.rings_json).map((r) => ({ depth: r.d, signal: r.s })) : [],
       })),
     });
+  } catch (err) { next(err); }
+});
+
+/** One session's trace, for its chart in the history. */
+router.get('/:id/trace', authenticate, (req, res, next) => {
+  try {
+    const row = getDb().prepare('SELECT trace_json FROM sessions WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+    if (!row) return res.status(404).json({ error: 'Session not found.' });
+    res.json({ trace: row.trace_json ? JSON.parse(row.trace_json) : [] });
   } catch (err) { next(err); }
 });
 

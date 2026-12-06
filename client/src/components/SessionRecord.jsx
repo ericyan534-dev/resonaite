@@ -8,6 +8,29 @@ import { GrowthRings } from '../scene/GrowthRings';
 import { PRESETS } from '../engine/presets';
 import { MOOD_LABEL } from '../screens/Mood';
 import { SERIF } from '../ui/type';
+import { useState } from 'react';
+import { apiJson } from '../api';
+import { rowsFromCompact } from '../scene/trace';
+import { SessionTrace } from './SessionTrace';
+
+/** A past session's chart, fetched when the listener opens it. */
+function PastTrace({ id, mode, theme }) {
+  const [rows, setRows] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const load = (e) => {
+    if (!e.currentTarget.open || rows) return;
+    apiJson(`/api/sessions/${id}/trace`).then((d) => setRows(rowsFromCompact(d.trace || []))).catch(() => setFailed(true));
+  };
+  const spec = (PRESETS[mode] || PRESETS.focus).control;
+  return (
+    <details className="r-record-trace" onToggle={load}>
+      <summary>How it went</summary>
+      {failed && <p className="r-note">The chart could not be loaded.</p>}
+      {rows && rows.length > 1 && <SessionTrace rows={rows} spec={spec} theme={theme} height={120} />}
+      {rows && rows.length <= 1 && <p className="r-note">No chart was kept for this session.</p>}
+    </details>
+  );
+}
 
 const when = (iso) => {
   const d = new Date(iso);
@@ -37,6 +60,7 @@ export function SessionRecord({ theme, limit, empty, size = 132 }) {
               {(s.moodBefore || s.moodAfter) && (
                 <span>{s.moodBefore ? MOOD_LABEL[s.moodBefore] : '–'} → {s.moodAfter ? MOOD_LABEL[s.moodAfter] : '–'}</span>
               )}
+              <PastTrace id={s.id} mode={s.presetName} theme={theme} />
             </div>
           </li>
         );

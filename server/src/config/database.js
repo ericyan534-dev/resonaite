@@ -102,6 +102,7 @@ const MIGRATIONS = [
   ['generation_jobs', 'provider_task_id', 'TEXT'],
   ['sessions', 'rounds_completed', 'INTEGER'],
   ['sessions', 'rings_json', 'TEXT'],
+  ['sessions', 'trace_json', 'TEXT'],
 ];
 
 function migrate(wrapper) {

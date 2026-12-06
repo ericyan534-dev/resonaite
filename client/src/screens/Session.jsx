@@ -14,7 +14,7 @@ import { MOODS } from '../theme/themes';
 import { MOOD_LABEL } from './Mood';
 import { SessionRecord } from '../components/SessionRecord';
 import { SessionTrace } from '../components/SessionTrace';
-import { traceCsv } from '../scene/trace';
+import { compactTrace, traceCsv } from '../scene/trace';
 import { ModePicker } from '../components/ModePicker';
 import { HistoryRings } from '../components/HistoryRings';
 import { GrowthRings } from '../scene/GrowthRings';
@@ -267,7 +267,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     try {
       await apiJson(`/api/sessions/${sessionId.current}`, {
         method: 'PATCH',
-        body: JSON.stringify({ durationSeconds: Math.round(focusSeconds.current), roundsCompleted: roundsDone.current, moodAfter: after ?? null, rings: ringsRef.current }),
+        body: JSON.stringify({ durationSeconds: Math.round(focusSeconds.current), roundsCompleted: roundsDone.current, moodAfter: after ?? null, rings: ringsRef.current, trace: compactTrace(trace.current) }),
       });
     } catch (e) {
       setError(`The session could not be saved: ${e.message}`);
@@ -283,6 +283,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
       // Saving twice is harmless: the second write carries the same values.
       apiKeepalive(`/api/sessions/${sessionId.current}`, 'PATCH', {
         durationSeconds: Math.round(focusSeconds.current), roundsCompleted: roundsDone.current, moodAfter: null, rings: ringsRef.current,
+        trace: compactTrace(trace.current),
       });
     };
     window.addEventListener('pagehide', leave);
