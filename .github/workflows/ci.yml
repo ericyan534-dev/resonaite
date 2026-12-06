@@ -17,6 +17,8 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: client/package-lock.json
+      - name: The offline Web Audio engine needs PipeWire's client library on Linux
+        run: sudo apt-get update -qq && (sudo apt-get install -y -qq libpipewire-0.3-0t64 || sudo apt-get install -y -qq libpipewire-0.3-0)
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -84,6 +86,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: The offline Web Audio engine needs PipeWire's client library on Linux
+        run: sudo apt-get update -qq && (sudo apt-get install -y -qq libpipewire-0.3-0t64 || sudo apt-get install -y -qq libpipewire-0.3-0)
       - name: The browser engine and the Python renderer agree on every preset
         run: |
           pip install -r server/python/requirements.txt pytest
