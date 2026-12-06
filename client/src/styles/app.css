@@ -757,3 +757,20 @@ input[type='range'] { height: 44px; }
   .r-page-summary .r-summary-rings { order: 2; }
 }
 @media (max-width: 760px) { .r-page-home .r-eyebrow-repeat { display: none; } }
+
+/* ── Daytime legibility (measured at 09:00, 13:00, 17:30) ─────────────────
+   By day the sky is bright. Words that sit on the place get a soft dark halo
+   that follows the letters, and the top of the sky a gentle veil under the
+   brand: no box anywhere over the landscape. */
+.r-scroll::before {
+  content: ''; position: fixed; left: 0; right: 0; top: 0; height: 150px; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, rgba(4,9,7,0.5) 0%, rgba(4,9,7,0.28) 45%, rgba(4,9,7,0) 100%);
+}
+.r-topbar .r-brand span, .r-topbar .r-byline { color: #eef6f1; text-shadow: 0 1px 2px rgba(0,0,0,0.75), 0 0 14px rgba(0,0,0,0.6); }
+#content :is(p, h1, h2, h3, dt, dd, legend, figcaption, summary, label, .r-linkbtn, .r-session-line span, .r-timer-text span) {
+  text-shadow: 0 1px 2px rgba(0,0,0,0.6), 0 0 16px rgba(0,0,0,0.5);
+}
+#content :is(.r-btn, .r-chip, .r-key, .r-seg-btn, .r-play) { text-shadow: none; }
+.r-session-line { color: #f0f6f2; }
+.r-page-session .r-link-quiet { color: #e9f2ec; }
+.r-field-count { color: #e8f5e9; text-shadow: 0 1px 2px rgba(0,0,0,0.6), 0 0 12px rgba(0,0,0,0.5); }

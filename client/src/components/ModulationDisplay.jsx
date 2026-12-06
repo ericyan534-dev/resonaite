@@ -13,6 +13,7 @@ import { bandSwingDb } from '../control/law';
 import { ENVELOPE_HISTORY } from '../audio/live';
 import { useEngine, useControl } from '../audio/EngineContext';
 import { usePrefersReducedMotion } from '../ui/hooks';
+import { subscribe } from '../ui/frameBus';
 
 const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
@@ -44,18 +45,19 @@ function useScope(draw, deps, intervalMs, idle = false) {
     return () => { sc.dispose(); scope.current = null; };
   }, []);
   useEffect(() => {
-    let raf = 0;
     let last = -Infinity;
-    // While nothing sounds the scope draws its resting frame once and stops asking for frames.
-    const loop = (ts) => {
-      if (document.hidden) { raf = requestAnimationFrame(loop); return; }
-      if (!idle) raf = requestAnimationFrame(loop);
-      if (ts - last < intervalMs) return;
-      last = ts;
-      if (scope.current) drawRef.current(scope.current);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    // From the app's one frame loop; while nothing sounds the scope draws its resting frame once and sleeps.
+    const h = subscribe((ts) => {
+      if (document.hidden) return true;
+      if (ts - last >= intervalMs) {
+        last = ts;
+        if (scope.current) drawRef.current(scope.current);
+        return !idle;
+      }
+      return true;
+    });
+    h.wake();
+    return () => h.stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, idle]);
   return ref;

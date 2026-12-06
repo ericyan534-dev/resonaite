@@ -7,6 +7,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { frameNeed, sceneDrive } from './drive';
+import { subscribe } from '../ui/frameBus';
 import { VERTEX, FRAGMENT, FRAGMENT_LOW } from './shader';
 import { lightAt, landFrom, WORLD_FRAME } from './sky';
 import { readAudio } from './signals';
@@ -195,8 +196,7 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
     const buf = new Float32Array(4096);
     const lvl = new Float32Array(1024);
     const s = { swell: 0, phase: 0, windPhase: 0, light: 0, mist: 0, last: performance.now(), visible: true, scale: 0.8, slow: 0, sky: lightAt(hourNow(), live.current.mode, live.current.themeId), skyAt: -Infinity, pan: live.current.camera.pan, hz: live.current.camera.horizon };
-    let raf = 0;
-    let awake = false;
+    let bus = null;
     let drawnStill = '';
     let skyTimer = 0;
 
@@ -207,12 +207,8 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
      * (a render, the size, visibility, the camera travelling to another page,
      * the hour's light once a minute).
      */
-    const wake = () => {
-      if (awake) return;
-      awake = true;
-      s.last = performance.now();
-      raf = requestAnimationFrame(frame);
-    };
+    // The scene draws from the app's one frame loop (ui/frameBus.js), shared with the tides and the grove.
+    const wake = () => bus?.wake();
     wakeRef.current = wake;
 
     const io = new IntersectionObserver(([e]) => { s.visible = e.isIntersecting; if (s.visible) wake(); });
@@ -224,12 +220,9 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
     const tickSky = () => { wake(); skyTimer = window.setTimeout(tickSky, 60000); };
     skyTimer = window.setTimeout(tickSky, 60000);
 
-    const sleep = () => { awake = false; };
-
     const frame = (now) => {
       const L = live.current;
-      if (!s.visible || document.hidden) { sleep(); return; }
-      raf = requestAnimationFrame(frame);
+      if (!s.visible || document.hidden) { s.last = now; return false; }
       // The camera travels between places when the page changes (instantly with reduced motion).
       const travelling = Math.abs(s.pan - L.camera.pan) > 0.002 || Math.abs(s.hz - L.camera.horizon) > 0.001;
       // Water and wind move with the music only; a swell that is dying away is let finish.
@@ -237,9 +230,9 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
       const settling = s.swell > 0.003 || s.light > 0.003 || Math.abs(s.mist - L.mist) > 0.01;
       const stillKey = `${L.world}|${L.mode}|${canvas.clientWidth}x${canvas.clientHeight}|${Math.round(L.wind * 10)}|${L.mist}|${L.camera.pan}|${L.camera.horizon}|${L.growth}|${hourNow().toFixed(2)}`;
       const need = frameNeed({ moving: L.moving, listen: L.playing, travelling, settling, changed: drawnStill !== stillKey });
-      if (need === 'sleep') { s.last = now; cancelAnimationFrame(raf); sleep(); return; }
+      if (need === 'sleep') { s.last = now; return false; }
       const interval = now - s.last;
-      if ((animate || travelling || settling) && interval < 30) return; // about 30 frames a second is enough for water
+      if ((animate || travelling || settling) && interval < 30) return true; // about 30 frames a second is enough for water
       const dt = Math.min(0.1, interval / 1000);
       s.last = now;
 
@@ -311,11 +304,13 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
       stats.light = s.light;
       stats.pulseHz = L.pulseHz;
       drawnStill = animate || travelling || settling ? '' : stillKey;
+      return true;
     };
+    bus = subscribe(frame);
+    s.last = performance.now();
     wake();
     return () => {
-      cancelAnimationFrame(raf);
-      awake = false;
+      bus.stop();
       wakeRef.current = () => {};
       window.clearTimeout(skyTimer);
       document.removeEventListener('visibilitychange', onVisible);

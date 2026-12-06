@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
+import { subscribe } from './frameBus';
 
 export function usePrefersReducedMotion() {
   const query = '(prefers-reduced-motion: reduce)';
@@ -43,25 +44,18 @@ export function useEscape(active, onEscape) {
 export function useFrames(frame, watchRef) {
   const fr = useRef(frame);
   fr.current = frame;
-  const st = useRef({ raf: 0, on: false });
-  const wake = useCallback(() => {
-    const s = st.current;
-    if (s.on) return;
-    s.on = true;
-    const tick = (now) => {
-      if (fr.current(now)) s.raf = requestAnimationFrame(tick);
-      else s.on = false;
-    };
-    s.raf = requestAnimationFrame(tick);
-  }, []);
-  useEffect(() => { wake(); });
+  const handle = useRef(null);
+  const wake = useCallback(() => handle.current?.wake(), []);
   useEffect(() => {
+    const h = subscribe((now) => fr.current(now));
+    handle.current = h;
+    h.wake();
     const el = watchRef?.current;
-    const ro = el ? new ResizeObserver(() => wake()) : null;
+    const ro = el ? new ResizeObserver(() => h.wake()) : null;
     if (ro) ro.observe(el);
-    const s = st.current;
-    return () => { ro?.disconnect(); cancelAnimationFrame(s.raf); s.on = false; };
-  }, [wake, watchRef]);
+    return () => { ro?.disconnect(); h.stop(); if (handle.current === h) handle.current = null; };
+  }, [watchRef]);
+  useEffect(() => { wake(); });
   return wake;
 }
 
