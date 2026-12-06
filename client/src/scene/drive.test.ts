@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frameNeed, sceneDrive } from './drive';
+import { frameNeed, placeBody, sceneDrive } from './drive';
 
 const on = { playing: true, sounding: true, active: true, bypass: false, rateHz: 16 };
 
@@ -32,5 +32,20 @@ describe('frameNeed: the place is still when nothing sounds', () => {
     expect(frameNeed({ ...rest, travelling: true })).toBe('animate');
     expect(frameNeed({ ...rest, settling: true })).toBe('animate');
     expect(frameNeed({ ...rest, changed: true })).toBe('draw');
+  });
+});
+
+describe('placeBody: the disc keeps out of the words', () => {
+  it('leaves the sky alone off the session screens', () => {
+    expect(placeBody([0.5, 0.6], false, false)).toEqual([0.5, 0.6]);
+  });
+  it('moves the disc to the far side on a wide session screen', () => {
+    expect(placeBody([0.55, 0.6], false, true)).toEqual([0.88, 0.6]);
+    expect(placeBody([0.3, 0.2], false, true)).toEqual([0.12, 0.2]);
+  });
+  it('sets it on the horizon at the edge on a phone', () => {
+    const [x, y] = placeBody([0.6, 0.7], true, true);
+    expect(x).toBe(0.92);
+    expect(y).toBeLessThanOrEqual(0.03);
   });
 });

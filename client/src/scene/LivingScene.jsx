@@ -6,7 +6,7 @@
  * frames run long, and falls back to a painted still without WebGL.
  */
 import { useEffect, useRef, useState } from 'react';
-import { frameNeed, sceneDrive } from './drive';
+import { frameNeed, placeBody, sceneDrive } from './drive';
 import { subscribe } from '../ui/frameBus';
 import { VERTEX, FRAGMENT, FRAGMENT_LOW } from './shader';
 import { lightAt, landFrom, WORLD_FRAME } from './sky';
@@ -140,7 +140,7 @@ export function useStillScene() {
   return [still, toggle];
 }
 
-export function LivingScene({ theme, variant = 'hero', playing = false, mode: modeProp, className = '', children, camera, growth = 0 }) {
+export function LivingScene({ theme, variant = 'hero', playing = false, mode: modeProp, className = '', children, camera, growth = 0, avoidText = false }) {
   const engine = useEngine();
   const { applied } = useControl();
   const signal = useSignal();
@@ -175,6 +175,7 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
     camera: camera || { pan: 0, horizon: HORIZON[variant] ?? 0.4 },
     frame: WORLD_FRAME[theme.id] || { horizon: 0 },
     growth,
+    avoidText,
   };
   const light = lightAt(hourNow(), mode, theme.id);
   // Any render may change what the place should show; wake the loop to look.
@@ -274,7 +275,7 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
       const tall = w / h < 0.9;
       paint(gl, u, w, h, {
         // On a tall screen the sun or moon keeps low, near the trees, away from the words at the top.
-        world: L.world, sky: tall ? { ...s.sky, body: [s.sky.body[0], s.sky.body[1] * 0.42] } : s.sky, land: L.land, swell: s.swell, phase: s.phase, wind: L.wind,
+        world: L.world, sky: { ...s.sky, body: placeBody(s.sky.body, tall, L.avoidText) }, land: L.land, swell: s.swell, phase: s.phase, wind: L.wind,
         windPhase: s.windPhase, light: s.light, mist: s.mist, pan: s.pan, growth: L.growth,
         horizon: (tall ? Math.max(s.hz, 0.5) + 0.06 : s.hz) + L.frame.horizon,
       });

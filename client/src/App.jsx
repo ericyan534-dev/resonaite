@@ -327,7 +327,7 @@ function Shell() {
   return (
     <div ref={appRef} className="r-app" style={cssVars} data-shore={modOpen || signalOpen || headsetOpen ? '' : undefined}>
       {/* The place itself: one landscape behind every screen, which the camera travels across. */}
-      <LivingScene theme={theme} variant="stage" playing={playing || sessionActive} camera={CAMERA[screen === 'app' ? page : 'entry'] || CAMERA.home}
+      <LivingScene theme={theme} variant="stage" playing={playing || sessionActive} avoidText={screen === 'app' && page === 'session'} camera={CAMERA[screen === 'app' ? page : 'entry'] || CAMERA.home}
         growth={Math.min(1, (data.stats?.totalSeconds || 0) / (300 * 60))} />
       <div className={`r-veil r-veil-${screen !== 'app' ? 'entry' : page === 'session' ? (sessionActive ? 'session' : 'plan') : page}`} aria-hidden="true" />
       {screen === 'loading' && <p className="r-entry" style={{ color: theme.colors.textDim }}>Opening…</p>}

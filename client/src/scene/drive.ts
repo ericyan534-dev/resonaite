@@ -48,3 +48,16 @@ export function frameNeed(f: FrameInput): 'animate' | 'draw' | 'sleep' {
   if ((f.moving && f.listen) || f.travelling || f.settling) return 'animate';
   return f.changed ? 'draw' : 'sleep';
 }
+
+/**
+ * Where the sun or moon may sit, as screen fractions (x from the left, y up
+ * the sky from the horizon). On the session screens the words run down the
+ * middle (and on a phone across the whole width), so the disc keeps to the
+ * far side of the sky on a wide screen and sits on the horizon on a tall one.
+ */
+export function placeBody(body: [number, number], tall: boolean, avoidText: boolean): [number, number] {
+  const [x, y] = body;
+  if (!avoidText) return tall ? [x, y * 0.42] : [x, y];
+  if (tall) return [x < 0.5 ? 0.08 : 0.92, Math.min(y * 0.42, 0.03)];
+  return [x < 0.5 ? Math.min(x, 0.12) : Math.max(x, 0.88), y];
+}
