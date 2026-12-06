@@ -44,7 +44,8 @@ export function Home({ theme, user, resume, sessionActive = false, onOpenSession
   return (
     <div className="r-main r-page r-page-home">
       <section className="r-arrival" aria-labelledby="home-title">
-        <p className="r-eyebrow">{resumable ? 'Where you left off' : `This hour · ${p.name}`}</p>
+        {/* On a phone the hour's line repeats the sentence below it and would sit on the bright horizon; it is kept only when it says something new. */}
+        <p className={`r-eyebrow${resumable ? '' : ' r-eyebrow-repeat'}`}>{resumable ? 'Where you left off' : `This hour · ${p.name}`}</p>
         <h1 id="home-title" className="r-display" style={{ fontFamily: SERIF }}>{greet}{name}.</h1>
         <p className="r-lede">
           {resumable

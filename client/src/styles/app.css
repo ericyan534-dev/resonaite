@@ -739,3 +739,21 @@ input[type='range'] { height: 44px; }
 .r-instruments summary { color: color-mix(in srgb, var(--text) 82%, transparent); text-shadow: 0 1px 10px rgba(0,0,0,0.6); }
 /* The contact reading in the headset flow sits on the shore, not in a card. */
 .r-shore .r-contact { background: none !important; border: 0 !important; padding-left: 0; padding-right: 0; }
+
+/* Home on a phone: no dark blot over the sky. The words get a soft veil that
+   rises from the ground and stops below the sun, and a close text shadow. */
+@media (max-width: 760px) {
+  .r-page-home .r-arrival::before { display: none; }
+  .r-page-home .r-arrival { text-shadow: 0 1px 2px rgba(0,0,0,0.6), 0 0 22px rgba(0,0,0,0.5); }
+  .r-page-home .r-arrival .r-btn { text-shadow: none; }
+  .r-veil-home { background: linear-gradient(0deg, rgba(4,9,7,0.92) 0%, rgba(4,9,7,0.74) 34%, rgba(4,9,7,0.6) 50%, rgba(4,9,7,0.52) 66%, rgba(4,9,7,0.16) 76%, rgba(4,9,7,0) 86%); }
+  .r-page-home .r-arrival .r-eyebrow { color: #eef6f1; text-shadow: 0 1px 2px rgba(0,0,0,0.8), 0 0 14px rgba(0,0,0,0.75), 0 0 28px rgba(0,0,0,0.5); }
+}
+
+/* The end of a session: words on the left, the rings on the right where the
+   sun sits, so the heading never lands on the sun. */
+@media (min-width: 761px) {
+  .r-page-summary .r-summary { grid-template-columns: 1fr auto; }
+  .r-page-summary .r-summary-rings { order: 2; }
+}
+@media (max-width: 760px) { .r-page-home .r-eyebrow-repeat { display: none; } }

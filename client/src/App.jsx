@@ -219,6 +219,20 @@ function Shell() {
     await playTrack(resume.track, data.tracks.filter((t) => t.albumId === resume.track.albumId));
   }, [resume, current, playTrack, data.tracks]);
 
+  // One truth after a reload: the player holds the piece Continue will resume, cued at its place, ready to play.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || !resume || current || sessionActive) return;
+    restored.current = true;
+    const a = audioRef.current;
+    a.preload = 'metadata';
+    a.src = resume.track.streamUrl;
+    const seek = () => { a.currentTime = resume.t; a.removeEventListener('loadedmetadata', seek); };
+    a.addEventListener('loadedmetadata', seek);
+    setCurrent(resume.track);
+    setQueue(data.tracks.filter((t) => t.albumId === resume.track.albumId));
+  }, [resume, current, sessionActive, data.tracks]);
+
   // First visit: the click on Start listening also starts the album this hour suggests.
   useEffect(() => {
     if (!autoplay || !data.tracks.length || !data.albums.length) return;

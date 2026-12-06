@@ -292,7 +292,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   }, []);
 
   const toBreak = useCallback(() => {
-    roundsDone.current = Math.max(roundsDone.current, round);
+    // Only a round whose clock ran out counts as finished (set by the time's-up effect).
     want.current = null;
     audio.current.pause();
     const pool = library.filter((t) => t.moodCategory === 'Relax');
@@ -317,7 +317,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     want.current = null;
     audio.current.pause();
     breakAudio.current.pause();
-    setSummary({ seconds: Math.round(focusSeconds.current), rounds: roundsDone.current, early });
+    setSummary({ seconds: Math.round(focusSeconds.current), rounds: roundsDone.current, early, stoppedIn: phaseRef.current === 'break' ? 'break' : 'round', round });
     setTraceRows(trace.current.slice());
     engine.cancelCalibration();
     engine.setResting(false);
@@ -329,7 +329,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     // Nothing pops up at the end of a sleep session.
     if (mode !== 'sleep') notifyIfHidden(notify, 'Session complete', `${spoken(focusSeconds.current)} of ${PRESETS[mode].name}.`);
     window.setTimeout(() => { audio.current.volume = 1; }, 0);
-  }, [rounds, onActiveChange, notify, mode, close, engine, onEnded, track, data]);
+  }, [round, rounds, onActiveChange, notify, mode, close, engine, onEnded, track, data]);
 
   const nextRound = useCallback(() => {
     want.current = null;
@@ -575,7 +575,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
         </div>
         {error && <p className="r-error" role="alert">{error}</p>}
         <div className="r-session-actions">
-          {round < rounds && <GhostButton theme={theme} onClick={() => { roundsDone.current = round; toBreak(); }}>Take the break now</GhostButton>}
+          {round < rounds && <GhostButton theme={theme} onClick={() => toBreak()}>Take the break now</GhostButton>}
           <button type="button" className="r-linkbtn r-link-quiet" onClick={() => finish(true)}>End the session</button>
         </div>
         <details className="r-instruments" onToggle={(e) => {
