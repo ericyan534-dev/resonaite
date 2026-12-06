@@ -774,3 +774,21 @@ input[type='range'] { height: 44px; }
 .r-session-line { color: #f0f6f2; }
 .r-page-session .r-link-quiet { color: #e9f2ec; }
 .r-field-count { color: #e8f5e9; text-shadow: 0 1px 2px rgba(0,0,0,0.6), 0 0 12px rgba(0,0,0,0.5); }
+
+/* A running session or a break: the column of words sits on a soft darkening
+   of the place, strongest behind the words and fading into the landscape on
+   every side. A halo cannot carry text over a noon sky; this does. */
+.r-veil-session {
+  background:
+    radial-gradient(ellipse 470px 64% at 50% 44%, rgba(4,9,7,0.74) 0%, rgba(4,9,7,0.68) 58%, rgba(4,9,7,0.3) 84%, rgba(4,9,7,0) 100%),
+    linear-gradient(0deg, rgba(4,9,7,0.7) 0%, rgba(4,9,7,0) 40%);
+}
+@media (max-width: 760px) {
+  .r-veil-session {
+    background:
+      radial-gradient(ellipse 72% 64% at 50% 44%, rgba(4,9,7,0.74) 0%, rgba(4,9,7,0.64) 55%, rgba(4,9,7,0.28) 82%, rgba(4,9,7,0) 100%),
+      linear-gradient(0deg, rgba(4,9,7,0.88) 0%, rgba(4,9,7,0) 50%);
+  }
+}
+/* The top veil carries the brand and the byline at full strength. */
+.r-scroll::before { background: linear-gradient(180deg, rgba(4,9,7,0.62) 0%, rgba(4,9,7,0.4) 45%, rgba(4,9,7,0) 100%); }
