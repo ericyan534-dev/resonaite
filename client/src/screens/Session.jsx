@@ -539,7 +539,13 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
           {round < rounds && <GhostButton theme={theme} onClick={() => { roundsDone.current = round; toBreak(); }}>Take the break now</GhostButton>}
           <button type="button" className="r-linkbtn r-link-quiet" onClick={() => finish(true)}>End the session</button>
         </div>
-        <details className="r-instruments">
+        <details className="r-instruments" onToggle={(e) => {
+          // Opened, the instruments come into view above the bottom bar instead of under it.
+          if (e.currentTarget.open) {
+            const el = e.currentTarget;
+            requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+          }
+        }}>
           <summary>{calibration
             ? `Learning your baseline: ${calibration.of - calibration.seconds} s to go, the preset holds`
             : `Instruments: depth ×${controller.depthMul.toFixed(2)}, ${engine.adaptive ? DIRECTION[direction] : 'fixed'}`}</summary>

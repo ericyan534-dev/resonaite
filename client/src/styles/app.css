@@ -709,3 +709,18 @@ input[type='range'] { height: 44px; }
 @media (prefers-reduced-motion: reduce) { .r-app #content { transition: none; } }
 .r-meadow canvas { background: none; border-radius: 0; }
 .r-instr-source { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+
+/* ── Phase 2 fixes (D4, D7, D23) ─────────────────────────────────────── */
+/* The bottom unit is solid: nothing of the page shows through the tabs or the player. */
+.r-bottom { background: rgb(4, 9, 7); }
+/* Every control 44 px to the finger, including the header's and the phone player's. */
+.r-brand, .r-byline { min-height: 44px; display: inline-flex; align-items: center; }
+.r-player-right .r-pill { min-height: 44px; }
+@media (max-width: 760px) {
+  /* The mode and signal pills get their own row under the transport, so play never covers them. */
+  .r-player-inner { grid-template-areas: "seek seek" "track transport" "right right"; }
+  .r-player-inner .r-player-right { padding: 6px 0 2px; flex-wrap: wrap; }
+  .r-player-more { width: 44px; height: 44px; }
+  /* A real gutter on phones. */
+  .r-page { padding: 0 16px; }
+}
