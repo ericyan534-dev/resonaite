@@ -151,6 +151,8 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
 
   // Everything the frame loop reads, refreshed every render without restarting it.
   const live = useRef({});
+  const windRef = useRef(0.3);
+  const listening = sceneDrive({ playing, sounding: engine.sounding, active: engine.active, bypass: engine.bypass, rateHz: 0 }).listen;
   const spec = PRESETS[mode].control;
   const [lo, hi] = spec.range;
   const x = signal.sourceId === 'manual' ? signal.manual[mode] : signal.metrics?.[spec.metric];
@@ -164,7 +166,8 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
       return { playing: d.listen, pulseHz: d.pulseHz };
     })(),
     bed: applied.bed,
-    wind: typeof x === 'number' ? Math.min(1, Math.max(0, (x - lo) / (hi - lo))) : 0.3,
+    // The wind follows the signal only while music sounds; at rest the trees keep their last lean.
+    wind: windRef.current = listening && typeof x === 'number' ? Math.min(1, Math.max(0, (x - lo) / (hi - lo))) : windRef.current,
     mist: signal.quality !== 'good' || ['lost', 'reconnecting', 'failed'].includes(signal.headset?.stage) ? 1 : 0,
     moving: !reduced && !still,
     reduced,

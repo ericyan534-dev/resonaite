@@ -728,3 +728,14 @@ input[type='range'] { height: 44px; }
 .r-summary-details { margin-top: 10px; }
 .r-record-trace summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; color: var(--text-dim); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--text) 30%, transparent); }
 .r-record-trace[open] { grid-column: 1 / -1; width: 100%; }
+
+/* Polish: the open instruments read over a bright day sky. A darkening of the
+   place behind them, like the scrim behind Home's words, not a panel. */
+.r-instruments { position: relative; isolation: isolate; }
+.r-instruments[open]::before {
+  content: ''; position: absolute; inset: -40px -120px -60px; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(4,9,7,0.74), rgba(4,9,7,0.55) 60%, rgba(4,9,7,0) 100%);
+}
+.r-instruments summary { color: color-mix(in srgb, var(--text) 82%, transparent); text-shadow: 0 1px 10px rgba(0,0,0,0.6); }
+/* The contact reading in the headset flow sits on the shore, not in a card. */
+.r-shore .r-contact { background: none !important; border: 0 !important; padding-left: 0; padding-right: 0; }
