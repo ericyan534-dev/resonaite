@@ -161,10 +161,14 @@ function About({ theme, onBack }) {
         It began as a hackathon project. The engine runs in your browser with the Web Audio API; accounts, playlists, session
         history and music generation run on a small Node server with a SQLite database.
       </p>
+      <p>
+        Page visits are counted with Cloudflare Web Analytics, without cookies: the page’s address, where you came from, how fast
+        it loaded, your browser and your country. Nothing about your sessions, the headset’s signal or your account is sent to it.
+      </p>
       <h2 className="r-h2" style={{ fontFamily: SERIF }}>What it is made of</h2>
       <ul>
         <li>Front end: React and Vite. The CIM engine, the control law and the signal sources are TypeScript modules with tests.</li>
-        <li>Audio: Web Audio nodes for the bed, oscillator, Haas delay and noise; an AudioWorklet measures the pulse for the display.</li>
+        <li>Audio: Web Audio nodes for the bed, Haas delay and noise; one AudioWorklet writes the pulse and another measures it for the display.</li>
         <li>Headset: a NeuroSky MindWave read over Web Serial in Chrome and Edge, with the ThinkGear packets parsed in the page.</li>
         <li>Server: Node and Express with sql.js, on Fly.io, behind a Cloudflare Worker that also serves the music files.</li>
         <li>Generation: a description is shaped into style tags and rendered as an instrumental by outside services; the server keeps the result.</li>

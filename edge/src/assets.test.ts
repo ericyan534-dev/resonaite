@@ -23,9 +23,10 @@ describe('missing build files', () => {
     expect(wantsPage(file, new URL(file.url))).toBe(false);
   });
 
-  it('sends the page with a charset and no-transform', () => {
+  it('sends the page with a charset, and leaves it open to the edge analytics beacon', () => {
     const r = pageHeaders(new Response('<!doctype html>', { headers: { 'content-type': 'text/html', 'cache-control': 'public, max-age=0' } }));
     expect(r.headers.get('content-type')).toBe('text/html; charset=utf-8');
-    expect(r.headers.get('cache-control')).toContain('no-transform');
+    expect(r.headers.get('cache-control')).toBe('public, max-age=0, must-revalidate');
+    expect(r.headers.get('cache-control')).not.toContain('no-transform');
   });
 });

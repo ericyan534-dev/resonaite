@@ -98,7 +98,7 @@ Create is switched off until `.env` holds the two generation keys named in [`.en
 | [`presets/`](presets) | The three modes, one file for both engines |
 | [`server/python/`](server/python) | The offline renderer: the app's engine in Python ([`core/cim.py`](server/python/resonaite_modulation/core/cim.py)), checked against the browser in CI, beside the hackathon's original pipeline |
 
-It runs at resonaite.liqianyan.com on a Worker, with the API and its database on a Fly.io machine in Tokyo.
+It runs at resonaite.liqianyan.com on a Worker, with the API and its database on a Fly.io machine in Tokyo. Page visits are counted with Cloudflare Web Analytics, without cookies; it sees page views, not sessions, the headset's signal or accounts.
 
 ## Music
 

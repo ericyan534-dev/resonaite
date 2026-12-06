@@ -1,6 +1,6 @@
 # From the platform edge template, with the CSP set to what this app loads.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
@@ -24,14 +24,14 @@
 /audio/*
   Cache-Control: public, max-age=604800
 
-# The page itself: a charset on its type, and no-transform so the edge does
-# not inject scripts the policy would block (a console error on every load).
+# The page itself, with a charset on its type. Cloudflare Web Analytics adds its
+# beacon to the page at the edge; the policy above allows exactly that script.
 /
   ! Content-Type
   Content-Type: text/html; charset=utf-8
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
+  Cache-Control: public, max-age=0, must-revalidate
 
 /index.html
   ! Content-Type
   Content-Type: text/html; charset=utf-8
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
+  Cache-Control: public, max-age=0, must-revalidate
