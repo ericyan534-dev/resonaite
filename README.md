@@ -30,7 +30,9 @@ I started Resonaite with my LinkScape team at HackMIT China 2026, as a weekend q
 
 ## What the engine does to a track
 
-The music plays unchanged. Beside it, two high-pass and two low-pass filters cut out the middle band (150 to 3,000 Hz in Focus, 200 to 2,500 Hz in Relax), and that band is added back quietly underneath, 14 dB down in Focus. An oscillator swings the copy's level at the preset rate, so the band as a whole rises and falls by about 0.9 dB in Focus: right at the edge of hearing, on purpose. A slow layer lets the rate drift by up to 6 %, the depth breathe by up to 30 % and the wave shape morph between a sine and a softened triangle, so it reads as movement and never as a tremolo. ×4 in the app makes it obvious.
+The music plays unchanged. Beside it, two high-pass and two low-pass filters cut out the middle band (150 to 3,000 Hz in Focus, 200 to 2,500 Hz in Relax), and that band is added back quietly underneath, 14 dB down in Focus. A small AudioWorklet ([`modulator.ts`](client/src/engine/modulator.ts)) swings the copy's level at the preset rate, sample by sample, so the band as a whole rises and falls by about 0.9 dB in Focus: right at the edge of hearing, on purpose. Inside it a slow layer lets the rate drift by up to 6 %, the depth breathe by up to 30 % and the wave shape morph between a sine and a softened triangle, so it reads as movement and never as a tremolo. ×4 in the app makes it obvious.
+
+When the music stops, so does all of it. Pause, the end of a session or the last piece of a list: the engine adds nothing, the audio graph is suspended a few seconds later, and the place on screen settles and holds still until something plays again. A break between rounds plays its piece without the pulse.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/engine-pulse-dark.png">
@@ -43,18 +45,20 @@ The same measurement on six tracks, as a modulation index of the band's level af
 
 | Mode | Track | Engine on | ×4 |
 | --- | --- | --- | --- |
-| Focus 18 Hz | Heliograph | 4.6 % (0.79 dB) | 17.6 % (3.09 dB) |
-| Focus 18 Hz | Sleep | 3.6 % (0.62 dB) | 13.6 % (2.38 dB) |
-| Relax 10 Hz | Solace | 2.4 % (0.42 dB) | 8.8 % (1.53 dB) |
-| Relax 10 Hz | Dream Culture | 2.7 % (0.47 dB) | 8.4 % (1.46 dB) |
-| Sleep 2 Hz | There Is A Place | 4.4 % (0.76 dB) | 5.6 % (0.97 dB) |
-| Sleep 2 Hz | Calmant | 4.0 % (0.69 dB) | 10.2 % (1.78 dB) |
+| Focus 18 Hz | Heliograph | 4.2 % (0.73 dB) | 16.2 % (2.83 dB) |
+| Focus 18 Hz | Sleep | 3.3 % (0.57 dB) | 12.5 % (2.18 dB) |
+| Relax 10 Hz | Solace | 2.5 % (0.43 dB) | 8.4 % (1.46 dB) |
+| Relax 10 Hz | Dream Culture | 2.6 % (0.46 dB) | 8.0 % (1.40 dB) |
+| Sleep 2 Hz | There Is A Place | 4.4 % (0.77 dB) | 5.9 % (1.02 dB) |
+| Sleep 2 Hz | Calmant | 4.0 % (0.69 dB) | 9.8 % (1.71 dB) |
 
 At 2 Hz the music's own swells are about ten times the pulse, so the Sleep rows are the roughest.
 
+The three modes live in one file, [`presets/cim.json`](presets/cim.json), read by the app and by the Python renderer in [`server/python/`](server/python), which follows the same engine line for line. `npm run parity --prefix client` renders a test signal through both and compares them: the left channels agree to about −150 dB, which is float rounding.
+
 ## How a headset steers it
 
-The headset I built for is the NeuroSky MindWave Mobile 2; the pairing sheet also covers the older MindWave with its USB dongle. Pair it in your computer's Bluetooth settings, then choose Connect a headset in the app: Chrome and Edge on a computer can open it directly in the page, and the app reads its ThinkGear packets at 57,600 baud ([`client/src/signal/headset.ts`](client/src/signal/headset.ts), [`thinkgear.ts`](client/src/signal/thinkgear.ts)). A four-step sheet walks through pairing, choosing the port and putting the headset on, and shows electrode contact as it settles. If the stream goes quiet, the app tries the same port again every two seconds for half a minute and holds the last setting meanwhile.
+The headset I built for is the NeuroSky MindWave Mobile 2; the pairing sheet also covers the older MindWave with its USB dongle. Pair it in your computer's Bluetooth settings, then choose Connect a headset in the app: Chrome and Edge on a computer can open it directly in the page, and the app reads its ThinkGear packets at 57,600 baud ([`client/src/signal/headset.ts`](client/src/signal/headset.ts), [`thinkgear.ts`](client/src/signal/thinkgear.ts)). A four-step sheet walks through pairing, choosing the port and putting the headset on, and shows electrode contact as it settles. If the stream goes quiet, the light turns amber, the app tries the same port again every two seconds for half a minute, and the depth holds its last setting for 20 seconds before easing back to the preset. It never steers from a stale reading.
 
 Each mode reads one number from the eight band powers, averaged over five seconds, and follows a curve from a deeper pulse to a lighter one. A dead band keeps small wobbles from moving the sound, and the depth can change by at most 0.15 a second.
 
@@ -64,7 +68,11 @@ Each mode reads one number from the eight band powers, averaged over five second
 | Relax 10 Hz | alpha share, α ÷ all bands | at 0.20 and below: depth ×1.5 | at 0.35 and above: depth ×0.4 |
 | Sleep 2 Hz | eSense meditation ÷ 100 | below 0.70 the preset holds | at 1.00 the pulse fades out |
 
-Readings with poor contact (a poor-signal level above 50) are skipped. With no headset, the sample recording ([`client/public/sessions/simulated-01.json`](client/public/sessions/simulated-01.json), twelve minutes made by the simulator) replays once a second; a simulated headset sends the same packets through a stand-in port, so the whole pairing flow can be tried anywhere.
+People differ, so the first minute of a session can learn yours: the preset holds while your readings gather, then the curve centres on your own middle and spread (between 0.4 and 1.5 times its width), kept per source and mode. Readings with poor contact (a poor-signal level above 50) are skipped. With no headset, the sample recording ([`client/public/sessions/simulated-01.json`](client/public/sessions/simulated-01.json), twelve minutes made by the simulator) replays once a second; a simulated headset sends the same packets through a stand-in port, so the whole pairing flow can be tried anywhere.
+
+## A session
+
+Choose a mode and how long, and each minute you play grows a ring. The round's clock counts only while its music plays; a soft bell between rounds is a switch in Settings. The last round fades out (a minute and a half in Sleep) and the end shows the session as a shore: your reading as a line, the depth of the pulse as the water below it, second by second, with the record as a CSV. Past sessions keep their chart under How it went. The lock screen, media keys and headphone buttons control whichever is playing.
 
 ## Run it on your machine
 
@@ -87,7 +95,8 @@ Create is switched off until `.env` holds the two generation keys named in [`.en
 | [`client/`](client) | The React app: the engine ([`src/engine/`](client/src/engine)), the control law ([`src/control/`](client/src/control)), the signal sources ([`src/signal/`](client/src/signal)) and the painted scenes, one WebGL shader for all four places ([`src/scene/`](client/src/scene)) |
 | [`server/`](server) | Node and Express with SQLite through sql.js: accounts, guest accounts, the library, playlists, sessions with their rings, and generation with daily limits |
 | [`edge/`](edge) | The Cloudflare Worker in front of it all: the built app, the music with byte ranges, and a guarded proxy for the API |
-| [`server/python/`](server/python) | The hackathon's offline renderer, kept and run in CI on a test tone |
+| [`presets/`](presets) | The three modes, one file for both engines |
+| [`server/python/`](server/python) | The offline renderer: the app's engine in Python ([`core/cim.py`](server/python/resonaite_modulation/core/cim.py)), checked against the browser in CI, beside the hackathon's original pipeline |
 
 It runs at resonaite.liqianyan.com on a Worker, with the API and its database on a Fly.io machine in Tokyo.
 
