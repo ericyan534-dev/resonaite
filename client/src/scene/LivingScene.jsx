@@ -6,7 +6,7 @@
  * frames run long, and falls back to a painted still without WebGL.
  */
 import { useEffect, useRef, useState } from 'react';
-import { sceneDrive } from './drive';
+import { frameNeed, sceneDrive } from './drive';
 import { VERTEX, FRAGMENT, FRAGMENT_LOW } from './shader';
 import { lightAt, landFrom, WORLD_FRAME } from './sky';
 import { readAudio } from './signals';
@@ -178,6 +178,9 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
     growth,
   };
   const light = lightAt(hourNow(), mode, theme.id);
+  // Any render may change what the place should show; wake the loop to look.
+  const wakeRef = useRef(() => {});
+  useEffect(() => { wakeRef.current(); });
 
   useEffect(() => {
     // A fresh canvas per mount, so a lost context from an earlier mount is never reused.
@@ -195,21 +198,50 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
     const lvl = new Float32Array(1024);
     const s = { swell: 0, phase: 0, windPhase: 0, light: 0, mist: 0, last: performance.now(), visible: true, scale: 0.8, slow: 0, sky: lightAt(hourNow(), live.current.mode, live.current.themeId), skyAt: -Infinity, pan: live.current.camera.pan, hz: live.current.camera.horizon };
     let raf = 0;
+    let awake = false;
     let drawnStill = '';
+    let skyTimer = 0;
 
-    const io = new IntersectionObserver(([e]) => { s.visible = e.isIntersecting; });
+    /*
+     * The place moves only while music sounds (and Moving scenes is on). When
+     * nothing sounds it settles for a moment and then holds a still picture:
+     * the loop stops asking for frames, and wakes only when something changes
+     * (a render, the size, visibility, the camera travelling to another page,
+     * the hour's light once a minute).
+     */
+    const wake = () => {
+      if (awake) return;
+      awake = true;
+      s.last = performance.now();
+      raf = requestAnimationFrame(frame);
+    };
+    wakeRef.current = wake;
+
+    const io = new IntersectionObserver(([e]) => { s.visible = e.isIntersecting; if (s.visible) wake(); });
     io.observe(canvas);
+    const ro = new ResizeObserver(() => wake());
+    ro.observe(canvas);
+    const onVisible = () => { if (!document.hidden) wake(); };
+    document.addEventListener('visibilitychange', onVisible);
+    const tickSky = () => { wake(); skyTimer = window.setTimeout(tickSky, 60000); };
+    skyTimer = window.setTimeout(tickSky, 60000);
+
+    const sleep = () => { awake = false; };
 
     const frame = (now) => {
-      raf = requestAnimationFrame(frame);
       const L = live.current;
-      if (!s.visible || document.hidden) { s.last = now; return; }
+      if (!s.visible || document.hidden) { sleep(); return; }
+      raf = requestAnimationFrame(frame);
       // The camera travels between places when the page changes (instantly with reduced motion).
       const travelling = Math.abs(s.pan - L.camera.pan) > 0.002 || Math.abs(s.hz - L.camera.horizon) > 0.001;
-      const stillKey = `${L.world}|${L.mode}|${canvas.clientWidth}x${canvas.clientHeight}|${Math.round(L.wind * 10)}|${L.mist}|${L.camera.pan}|${L.camera.horizon}|${L.growth}`;
-      if (!L.moving && !travelling && drawnStill === stillKey) { s.last = now; return; }
+      // Water and wind move with the music only; a swell that is dying away is let finish.
+      const animate = L.moving && L.playing;
+      const settling = s.swell > 0.003 || s.light > 0.003 || Math.abs(s.mist - L.mist) > 0.01;
+      const stillKey = `${L.world}|${L.mode}|${canvas.clientWidth}x${canvas.clientHeight}|${Math.round(L.wind * 10)}|${L.mist}|${L.camera.pan}|${L.camera.horizon}|${L.growth}|${hourNow().toFixed(2)}`;
+      const need = frameNeed({ moving: L.moving, listen: L.playing, travelling, settling, changed: drawnStill !== stillKey });
+      if (need === 'sleep') { s.last = now; cancelAnimationFrame(raf); sleep(); return; }
       const interval = now - s.last;
-      if ((L.moving || travelling) && interval < 30) return; // about 30 frames a second is enough for water
+      if ((animate || travelling || settling) && interval < 30) return; // about 30 frames a second is enough for water
       const dt = Math.min(0.1, interval / 1000);
       s.last = now;
 
@@ -225,17 +257,17 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
       const k = L.moving ? 1 - Math.exp(-dt / 0.35) : 1;
       s.swell += (swellTarget - s.swell) * k;
       s.light += (levelTarget - s.light) * k;
+      if (s.swell < 0.003) s.swell = 0;
+      if (s.light < 0.003) s.light = 0;
       s.mist += (L.mist - s.mist) * (L.moving ? 1 - Math.exp(-dt / 1.2) : 1);
-      if (L.moving) {
+      if (animate) {
         s.phase += 2 * Math.PI * L.pulseHz * dt;
         s.windPhase += dt * (0.5 + 1.8 * L.wind);
-      } else if (!L.playing) {
-        s.swell = 0;
       }
       const glide = L.reduced ? 1 : 1 - Math.exp(-dt / 0.55);
       s.pan += (L.camera.pan - s.pan) * glide;
       s.hz += (L.camera.horizon - s.hz) * glide;
-      if (now - s.skyAt > 10000 || !L.moving) {
+      if (now - s.skyAt > 10000 || !animate) {
         s.sky = lightAt(hourNow(), L.mode, L.themeId);
         s.skyAt = now;
       }
@@ -264,8 +296,8 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
       stats.frameMs = stats.frameMs * 0.9 + cost * 0.1;
       stats.intervalMs = stats.intervalMs * 0.9 + interval * 0.1;
       stats.frames += 1;
-      stats.mode = L.moving ? 'moving' : 'still';
-      if (L.moving) {
+      stats.mode = animate ? 'moving' : 'still';
+      if (animate) {
         if (interval > 45) s.slow += 1; else s.slow = Math.max(0, s.slow - 0.25);
         if (s.slow > 20 && s.scale > 0.45) { s.scale = Math.max(0.45, s.scale - 0.15); s.slow = 0; }
         else if (s.slow > 20 && !lowHere) {
@@ -280,11 +312,16 @@ export function LivingScene({ theme, variant = 'hero', playing = false, mode: mo
       stats.swell = s.swell;
       stats.light = s.light;
       stats.pulseHz = L.pulseHz;
-      drawnStill = L.moving || travelling ? '' : stillKey;
+      drawnStill = animate || travelling || settling ? '' : stillKey;
     };
-    raf = requestAnimationFrame(frame);
+    wake();
     return () => {
       cancelAnimationFrame(raf);
+      awake = false;
+      wakeRef.current = () => {};
+      window.clearTimeout(skyTimer);
+      document.removeEventListener('visibilitychange', onVisible);
+      ro.disconnect();
       io.disconnect();
       gl.getExtension('WEBGL_lose_context')?.loseContext();
       canvas.remove();

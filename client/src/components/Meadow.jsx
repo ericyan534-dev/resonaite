@@ -55,7 +55,8 @@ export function Meadow({ theme, height = 120 }) {
   const st = useRef({ t: 0, last: performance.now(), key: '' });
   useFrames((now) => {
     const c = ref.current;
-    if (!c) return false;
+    // A canvas with no box (hidden at this width) never animates; the resize observer wakes it if it appears.
+    if (!c || c.clientWidth === 0) return false;
     const s = st.current;
     const L0 = live.current;
     const key = `${c.clientWidth}|${c.clientHeight}|${L0.blades.length}|${L0.blades[L0.blades.length - 1]?.x}|${L0.poorNow}|${L0.spec.metric}`;

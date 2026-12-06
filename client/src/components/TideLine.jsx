@@ -34,7 +34,8 @@ export function TideLine({ theme, playing, className = 'r-tide', title }) {
   // Moving only while music sounds, and settling after; otherwise one frame per change, then asleep.
   useFrames((now) => {
     const c = ref.current;
-    if (!c) return false;
+    // A canvas with no box (hidden at this width) never animates; the resize observer wakes it if it appears.
+    if (!c || c.clientWidth === 0) return false;
     const { buf, lvl, s } = st.current;
     const L = live.current;
     const active = L.playing && L.on;

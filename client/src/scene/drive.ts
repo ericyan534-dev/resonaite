@@ -25,3 +25,26 @@ export function sceneDrive(d: DriveInput): Drive {
   const listen = d.playing && d.sounding;
   return { listen, pulseHz: listen && d.active && !d.bypass ? d.rateHz / 4 : 0 };
 }
+
+export interface FrameInput {
+  /** Moving scenes is on and reduced motion is not asked for. */
+  moving: boolean;
+  /** Music is sounding (sceneDrive's listen). */
+  listen: boolean;
+  /** The camera is gliding to another page. */
+  travelling: boolean;
+  /** A swell, light or mist is still dying away. */
+  settling: boolean;
+  /** Something the still picture shows has changed since it was drawn. */
+  changed: boolean;
+}
+
+/**
+ * Whether the scene needs another frame. Only music makes the place move;
+ * otherwise it finishes what it is doing (travel, settling), draws once when
+ * something changes, and then sleeps: no frames are requested at all.
+ */
+export function frameNeed(f: FrameInput): 'animate' | 'draw' | 'sleep' {
+  if ((f.moving && f.listen) || f.travelling || f.settling) return 'animate';
+  return f.changed ? 'draw' : 'sleep';
+}

@@ -76,7 +76,8 @@ export function Grove({ theme, tracks, library, currentId, playing, onPlay }) {
   // Swaying only while music sounds; otherwise drawn once per change, then asleep.
   useFrames((now) => {
     const c = ref.current;
-    if (!c) return false;
+    // A canvas with no box (hidden at this width) never animates; the resize observer wakes it if it appears.
+    if (!c || c.clientWidth === 0) return false;
     const { buf, lvl, s } = st.current;
     const L = live.current;
     if (document.hidden) { s.last = now; return true; }
