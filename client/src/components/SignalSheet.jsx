@@ -36,14 +36,14 @@ export function SourceLine({ theme, compact = false }) {
   if (signal.sourceId === 'recorded' && signal.length) meta = `${signal.resting ? 'paused with the music at' : 'replay'} ${fmtClock(signal.position)} of ${fmtClock(signal.length)}`;
   else if (signal.sourceId === 'simulated') meta = signal.resting ? 'paused with the music' : 'generated in your browser';
   else if (signal.sourceId === 'manual') meta = 'set by the dial';
-  else if (signal.sourceId.startsWith('headset')) meta = signal.headset ? contactWords(signal.headset.poorSignal).toLowerCase() : 'opening the port';
+  else if (signal.sourceId.startsWith('headset')) meta = signal.quality === 'none' ? '' : signal.headset ? contactWords(signal.headset.poorSignal).toLowerCase() : 'opening the port';
   return (
     <p className="r-source" aria-live="polite" style={{ color: theme.colors.textDim }}>
       <span className="r-led" data-state={poor ? 'poor' : signal.resting && !signal.sourceId.startsWith('headset') ? 'paused' : 'on'} aria-hidden="true" />
       <span className="r-source-k">Signal</span>
       <strong style={{ color: theme.colors.text }}>{signal.label}</strong>
       {!compact && meta && <span>{meta}</span>}
-      {poor && <span style={{ color: '#ffb199' }}>poor contact, holding the last setting</span>}
+      {poor && <span style={{ color: '#ffb199' }}>{signal.quality === 'none' ? 'no contact: the depth holds, then eases back to the preset' : 'poor contact, holding the last setting'}</span>}
     </p>
   );
 }

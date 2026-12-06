@@ -109,3 +109,20 @@ export function bandSwingDb(bedDb: number, depth: number): number {
   const lo = Math.max(1 + w - depth, 1e-6);
   return 20 * Math.log10((1 + w + depth) / lo);
 }
+
+/** How long the last good setting is held after the signal goes before it eases back to the preset. */
+export const HOLD_SECONDS = 20;
+
+/**
+ * With no reading (contact lost, headset gone), the controller first holds
+ * its last setting, then eases back to the preset at the law's own rates.
+ * It never steers from a stale value.
+ */
+export function easeToPreset(spec: ControlLawSpec, s: ControllerState, dtSeconds: number): ControllerState {
+  return {
+    held: s.held,
+    depthMul: slew(s.depthMul, 1, spec.maxDepthMulPerSecond * dtSeconds),
+    bedDb: slew(s.bedDb, 0, LEVEL_SLEW_DB_PER_SECOND * dtSeconds),
+    noiseDb: slew(s.noiseDb, 0, LEVEL_SLEW_DB_PER_SECOND * dtSeconds),
+  };
+}

@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { LiveAudio } from './live';
 import { PRESETS } from '../engine/presets';
 import { appliedValues } from '../engine/cim';
-import { initialState, step, targetsFor, direction } from '../control/law';
+import { initialState, step, targetsFor, direction, easeToPreset, HOLD_SECONDS } from '../control/law';
 import { BASELINE_SECONDS, baselineOf, calibrate } from '../control/baseline';
 import { useSignal } from '../signal/SignalContext';
 
@@ -240,6 +240,25 @@ export function EngineProvider({ children }) {
     setBaselines(next);
     try { localStorage.setItem(BASELINES, JSON.stringify(next)); } catch { /* private browsing */ }
   }, [signal.sourceId]);
+
+  // No reading (contact lost, headset gone): hold the last setting for a while, then ease back to the
+  // preset. Only while music sounds; at rest the law does nothing at all.
+  const noReading = signal.quality !== 'good' && signal.sourceId !== 'manual';
+  useEffect(() => {
+    if (!noReading || !sounding || !adaptive) return undefined;
+    let waited = 0;
+    const id = window.setInterval(() => {
+      waited += 1;
+      if (waited <= HOLD_SECONDS) return;
+      const before = controllerRef.current;
+      const next = easeToPreset(PRESETS[stateRef.current.mode].control, before, 1);
+      if (next.depthMul === before.depthMul && next.bedDb === before.bedDb && next.noiseDb === before.noiseDb) return;
+      controllerRef.current = next;
+      setController(next);
+      push();
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [noReading, sounding, adaptive, push]);
 
   // A change of source or mode ends a calibration that was for another one.
   useEffect(() => {

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useSignal } from '../signal/SignalContext';
 import { useDialogFocus, useEscape } from '../ui/hooks';
+import { HOLD_SECONDS } from '../control/law';
 import { GhostButton, PrimaryButton } from '../ui/primitives';
 import { SERIF } from '../ui/type';
 import { Meadow } from './Meadow';
@@ -45,7 +46,7 @@ function Roots({ poor, theme }) {
 
 export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
   const signal = useSignal();
-  const [simulated, setSimulated] = useState(startSimulated);
+  const [simulated, setSimulated] = useState(startSimulated || signal.sourceId === 'headset-sim');
   const [step, setStep] = useState(0);
   const [error, setError] = useState('');
   const ref = useRef(null);
@@ -54,10 +55,14 @@ export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
   const supported = signal.headsetAvailable;
   const hs = signal.headset;
   const sourceIsHeadset = signal.sourceId === (simulated ? 'headset-sim' : 'headset');
+  // A dropout after connecting: the flow says so, live, instead of still reading "Connected".
+  const dropped = sourceIsHeadset && ['lost', 'reconnecting', 'failed'].includes(hs?.stage);
+  const heading = dropped ? (hs.stage === 'failed' ? 'The headset did not come back' : 'Connection lost') : STEPS[step];
 
   useEffect(() => {
     if (!show) return;
-    setSimulated(startSimulated);
+    // Reopened while the simulated headset is connected, the flow is about that headset.
+    setSimulated(startSimulated || signal.sourceId === 'headset-sim');
     setError('');
     const connected = signal.sourceId.startsWith('headset') && signal.headset?.stage === 'streaming';
     setStep(connected ? 3 : startSimulated ? 1 : 0);
@@ -101,7 +106,7 @@ export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
               {simulated ? 'Simulated headset' : 'NeuroSky MindWave'}{unsupported ? '' : ` · step ${step + 1} of ${STEPS.length}`}
             </p>
             <h2 id="hs-title" tabIndex={-1} className="r-h2" style={{ fontFamily: SERIF }}>
-              {unsupported ? 'This browser cannot reach a headset' : STEPS[step]}
+              {unsupported ? 'This browser cannot reach a headset' : heading}
             </h2>
           </div>
           <button type="button" className="r-icon-btn" onClick={close} aria-label="Close"><X size={18} /></button>
@@ -165,13 +170,14 @@ export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
         {!unsupported && step >= 2 && (
           <div className="r-flow-body">
             {step === 2 && <p>Put the headset on: the sensor flat on your forehead above one eyebrow, the clip on your earlobe. Sit still for a moment while it finds contact.</p>}
-            {step === 3 && <p>The {simulated ? 'simulated headset' : 'headset'} is driving the engine now, and the signal label reads “{signal.label}”. Its readings move the canopy in the scenes and set the depth through the control law.</p>}
+            {step === 3 && dropped && <p>No readings are arriving. The music plays on; the depth holds its last setting for {HOLD_SECONDS} seconds, then eases back to the preset until contact returns.</p>}
+            {step === 3 && !dropped && <p>The {simulated ? 'simulated headset' : 'headset'} is driving the engine now, and the signal label reads “{signal.label}”. Its readings move the canopy in the scenes and set the depth through the control law.</p>}
             {showStage && (
               <div className="r-contact" role="status" aria-live="polite">
                 <Roots poor={hs.poorSignal} theme={theme} />
                 <div>
-                  <p className="r-contact-word" style={{ fontFamily: SERIF }}>{contactWords(hs.poorSignal)}</p>
-                  <p className="r-note">Contact value {hs.poorSignal ?? '–'} of 200 (0 is best) · {hs.packets} readings · {hs.rejected} damaged packets dropped</p>
+                  <p className="r-contact-word" style={{ fontFamily: SERIF }}>{dropped ? 'No contact' : contactWords(hs.poorSignal)}</p>
+                  <p className="r-note">Contact value {hs.poorSignal ?? '–'} of 200 (0 is best) · {hs.packets} {hs.packets === 1 ? 'reading' : 'readings'} · {hs.rejected} damaged {hs.rejected === 1 ? 'packet' : 'packets'} dropped</p>
                   <p className="r-note" style={{ color: theme.colors.text }}>{hs.message}</p>
                 </div>
               </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PRESETS, MODE_IDS } from '../engine/presets';
-import { applyDeadBand, bandSwingDb, curveAt, direction, initialState, step, targetsFor } from './law';
+import { applyDeadBand, bandSwingDb, curveAt, direction, easeToPreset, initialState, step, targetsFor, type ControllerState } from './law';
 
 const focus = PRESETS.focus.control;
 
@@ -120,5 +120,16 @@ describe('bandSwingDb', () => {
   it('is zero without depth and grows with depth', () => {
     expect(bandSwingDb(-14, 0)).toBe(0);
     expect(bandSwingDb(-14, 0.24)).toBeGreaterThan(bandSwingDb(-14, 0.06) * 3);
+  });
+});
+
+describe('easeToPreset: no reading', () => {
+  it('moves back to the preset at the law\'s own rate, never past it', () => {
+    const spec = PRESETS.focus.control;
+    let s: ControllerState = { held: 0.3, depthMul: 1.8, bedDb: 2, noiseDb: -2 };
+    s = easeToPreset(spec, s, 1);
+    expect(s.depthMul).toBeCloseTo(1.8 - spec.maxDepthMulPerSecond, 10);
+    for (let i = 0; i < 60; i++) s = easeToPreset(spec, s, 1);
+    expect(s).toEqual({ held: 0.3, depthMul: 1, bedDb: 0, noiseDb: 0 });
   });
 });

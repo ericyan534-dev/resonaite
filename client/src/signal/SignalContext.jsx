@@ -10,6 +10,7 @@
  *   headset    a NeuroSky MindWave over Web Serial (Chrome and Edge on a computer)
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { qualityFor, DROPPED } from './quality';
 import { HeadsetSource, ManualSource, RecordedSource, SimulatedSource, webSerialAvailable } from './sources';
 import { Ema, deriveMetrics, signalQuality } from './metrics';
 import { PRESETS } from '../engine/presets';
@@ -94,7 +95,12 @@ export function SignalProvider({ children }) {
 
   const onEvent = useCallback((e) => {
     if (e.kind === 'status') { setState((s) => ({ ...s, status: e.text })); return; }
-    if (e.kind === 'headset') { setState((s) => ({ ...s, headset: e.status })); return; }
+    if (e.kind === 'headset') {
+      // Lost or reconnecting: there is no reading, whatever the last frame said.
+      setState((s) => ({ ...s, headset: e.status, quality: qualityFor(s.quality === 'none' ? 'good' : s.quality, e.status.stage) }));
+      if (DROPPED.includes(e.status.stage)) emit({ quality: 'none', metrics: null, dt: 1 });
+      return;
+    }
     const f = e.frame;
     const quality = signalQuality(f.poorSignal);
     if (quality !== 'good') {
