@@ -11,7 +11,8 @@
     "test": "vitest run",
     "record-session": "vite-node scripts/record-session.ts",
     "lint": "eslint .",
-    "figure": "vite-node tools/render-passage.ts && python3 tools/figure.py"
+    "figure": "vite-node tools/render-passage.ts && python3 tools/figure.py",
+    "parity": "vite-node tools/parity-render.ts && cd ../server/python && python3 -m pytest -q tests/test_parity.py"
   },
   "dependencies": {
     "@fontsource-variable/newsreader": "^5.3.0",

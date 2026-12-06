@@ -96,7 +96,7 @@ export function EngineProvider({ children }) {
           soundingRef.current = live.playback.sounding;
           setSounding(live.playback.sounding);
           // Read-only state for checking the app from the console or a test browser.
-          window.__resonaiteAudio = () => ({ ctx: live.ctx.state, sounding: live.playback.sounding, applied: live.engine.applied() });
+          window.__resonaiteAudio = () => ({ ctx: live.ctx.state, sounding: live.playback.sounding, applied: live.engine.applied(), worklet: live.modulatorInWorklet });
           setReady(true);
           return live;
         });

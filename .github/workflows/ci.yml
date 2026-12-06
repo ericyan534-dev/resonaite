@@ -71,3 +71,20 @@ jobs:
           sf.write('tone.wav', np.stack([np.sin(2 * np.pi * 440 * t)] * 2, axis=1) * 0.3, sr)
           PY
           python server/python/cim_wrapper.py --input tone.wav --preset focus_beta_18hz --output-dir out | tail -1 | python -c "import json,sys; r=json.load(sys.stdin); assert r['success'], r; print(r['output_path'])"
+
+  parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: The browser engine and the Python renderer agree on every preset
+        run: |
+          pip install -r server/python/requirements.txt pytest
+          cd client && npm ci && npm run parity

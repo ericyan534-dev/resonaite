@@ -1,8 +1,12 @@
 import workletUrl from '../engine/envelope.worklet.ts?worker&url';
-import { CimEngine, type EngineState } from '../engine/cim';
+import modulatorUrl from '../engine/modulator.worklet.ts?worker&url';
+import { CimEngine, type EngineState, type ModulationSource } from '../engine/cim';
 import { ENVELOPE_RATE } from '../engine/analysis';
 import type { PresetSpec } from '../engine/presets';
 import { IdleController, PlaybackMonitor } from './playback';
+
+/** Seed of the organic layer, shared by the modulator and the main-thread wander. */
+const SEED = 7;
 
 /** Envelope history kept for the modulation spectrum: 1024 samples, 5.1 s. */
 export const ENVELOPE_HISTORY = 1024;
@@ -78,10 +82,14 @@ export class LiveAudio {
   private readonly idle: IdleController;
   private looping = false;
 
-  private constructor(ctx: AudioContext, initial: EngineState) {
+  /** Whether the pulse runs in the audio thread (the modulator worklet) or on the oscillator fallback. */
+  readonly modulatorInWorklet: boolean;
+
+  private constructor(ctx: AudioContext, initial: EngineState, source: ModulationSource | null) {
     this.ctx = ctx;
     this.input = ctx.createGain();
-    this.engine = new CimEngine(ctx, this.input, ctx.destination, initial, 7);
+    this.modulatorInWorklet = source !== null;
+    this.engine = new CimEngine(ctx, this.input, ctx.destination, initial, SEED, source);
 
     this.modAnalyser = ctx.createAnalyser();
     this.modAnalyser.fftSize = 32768;
@@ -175,12 +183,28 @@ export class LiveAudio {
     // iOS: play through the silent switch, as a music app does.
     const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
     if (session) session.type = 'playback';
-    const live = new LiveAudio(ctx, initial);
+    const live = new LiveAudio(ctx, initial, await LiveAudio.modulator(ctx, initial));
     await live.attachWorklet();
     live.startOrganic();
     // Nothing is playing yet: the engine stays quiet until something does.
     live.idle.set(live.playback.sounding);
     return live;
+  }
+
+  /** The modulator worklet, or null where AudioWorklet is missing (the engine then uses an oscillator). */
+  private static async modulator(ctx: AudioContext, initial: EngineState): Promise<ModulationSource | null> {
+    try {
+      await ctx.audioWorklet.addModule(modulatorUrl);
+      const node = new AudioWorkletNode(ctx, 'resonaite-modulator', {
+        numberOfInputs: 0,
+        numberOfOutputs: 1,
+        outputChannelCount: [1],
+        processorOptions: { preset: initial.preset, seed: SEED },
+      });
+      return { node, setPreset: (p) => node.port.postMessage({ preset: p }) };
+    } catch {
+      return null;
+    }
   }
 
   /** Route an <audio> element through the engine. Safe to call more than once. */

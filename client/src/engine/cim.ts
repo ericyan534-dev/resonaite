@@ -1,5 +1,6 @@
 import type { EngineTargets } from '../control/law';
 import { MORPH_STEPS, morphCoefficients, organicAt } from './organic';
+import { Modulator } from './modulator';
 import type { NoiseColour, PresetSpec } from './presets';
 
 /**
@@ -88,6 +89,30 @@ function noiseBuffer(ctx: BaseAudioContext, colour: NoiseColour, seed: number): 
 
 const RAMP = 0.08;
 
+/**
+ * Where the pulse comes from. Live, an AudioWorklet runs the modulator
+ * (engine/modulator.ts) with the organic layer inside it; offline renders
+ * play the same modulator's output from a buffer. Either way the node
+ * outputs lfo(t) times the depth breathing, at unit depth.
+ */
+export interface ModulationSource {
+  node: AudioNode;
+  setPreset(p: PresetSpec): void;
+}
+
+/** The modulator's output for `seconds`, as a buffer source: for OfflineAudioContext renders. */
+export function bufferModulation(ctx: BaseAudioContext, preset: PresetSpec, seed: number, seconds: number, organic = true): ModulationSource {
+  const length = Math.ceil(seconds * ctx.sampleRate);
+  const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = new Float32Array(length);
+  new Modulator(preset, { sampleRate: ctx.sampleRate, seed, organic }).process(data);
+  buf.copyToChannel(data, 0);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.start(0);
+  return { node: src, setPreset: () => { /* one preset per render */ } };
+}
+
 export class CimEngine {
   readonly ctx: BaseAudioContext;
   /** Final output, before the destination. Analysis taps hang off this. */
@@ -98,13 +123,15 @@ export class CimEngine {
   private readonly dry: GainNode;
   private readonly filters: BiquadFilterNode[];
   private readonly bed: GainNode;
-  private readonly lfo: OscillatorNode;
+  /** The fallback pulse when no modulator is given: an oscillator stepped by the main thread. */
+  private readonly lfo: OscillatorNode | null;
+  private readonly source: ModulationSource | null;
   private readonly lfoGain: GainNode;
   private readonly haas: DelayNode;
   private readonly noiseL: GainNode;
   private readonly noiseR: GainNode;
   private readonly shelf: BiquadFilterNode;
-  private readonly waves: PeriodicWave[];
+  private readonly waves: PeriodicWave[] = [];
   private readonly seed: number;
   private noiseSrc: AudioBufferSourceNode[] = [];
   private noiseColour: NoiseColour | null = null;
@@ -112,7 +139,7 @@ export class CimEngine {
   private state: EngineState;
   private coupling = 1;
 
-  constructor(ctx: BaseAudioContext, input: AudioNode, destination: AudioNode, initial: EngineState, seed = 1) {
+  constructor(ctx: BaseAudioContext, input: AudioNode, destination: AudioNode, initial: EngineState, seed = 1, source: ModulationSource | null = null) {
     this.ctx = ctx;
     this.state = initial;
     this.seed = seed;
@@ -146,16 +173,23 @@ export class CimEngine {
     split.connect(this.haas, 1).connect(merge, 0, 1);
     merge.connect(this.output);
 
-    this.lfo = ctx.createOscillator();
     this.lfoGain = ctx.createGain();
     this.lfoGain.gain.setValueAtTime(0, now);
-    this.lfo.connect(this.lfoGain).connect(this.bed.gain);
+    this.lfoGain.connect(this.bed.gain);
     this.modulationTap = this.lfoGain;
-    this.waves = Array.from({ length: MORPH_STEPS }, (_, i) => {
-      const { real, imag } = morphCoefficients(i);
-      return ctx.createPeriodicWave(real, imag, { disableNormalization: true });
-    });
-    this.lfo.start(now);
+    this.source = source;
+    if (source) {
+      this.lfo = null;
+      source.node.connect(this.lfoGain);
+    } else {
+      this.lfo = ctx.createOscillator();
+      this.lfo.connect(this.lfoGain);
+      this.waves = Array.from({ length: MORPH_STEPS }, (_, i) => {
+        const { real, imag } = morphCoefficients(i);
+        return ctx.createPeriodicWave(real, imag, { disableNormalization: true });
+      });
+      this.lfo.start(now);
+    }
 
     this.noiseL = ctx.createGain();
     this.noiseR = ctx.createGain();
@@ -205,15 +239,20 @@ export class CimEngine {
     this.noiseR.gain.setTargetAtTime(v, now, 0.03);
   }
 
-  /** Apply the organic layer for session time t at context time `when`. */
+  /**
+   * Apply the organic layer for session time t at context time `when`. With
+   * a modulator the pulse's own variation runs in the audio thread, and only
+   * the slow Haas wander is set from here.
+   */
   organicAt(t: number, when: number, immediate = false): void {
     const p = this.state.preset;
     const o = organicAt(p, t, this.seed);
+    this.haas.delayTime.setTargetAtTime(Math.max(0.0003, o.haasMs / 1000), when, immediate ? 0.001 : 0.1);
+    if (!this.lfo) return;
     const a = appliedValues(this.state);
     const tc = immediate ? 0.001 : 0.05;
     this.lfo.frequency.setTargetAtTime(o.rateHz, when, tc);
     this.lfoGain.gain.setTargetAtTime(a.depth * o.depthFactor, when, immediate ? 0.001 : 0.08);
-    this.haas.delayTime.setTargetAtTime(Math.max(0.0003, o.haasMs / 1000), when, 0.1);
     const idx = Math.round(o.morph * (MORPH_STEPS - 1));
     if (idx !== this.waveIndex) {
       this.waveIndex = idx;
@@ -222,17 +261,13 @@ export class CimEngine {
   }
 
   /**
-   * Schedule the organic layer ahead of time, for OfflineAudioContext
-   * renders where no timer runs. Waveform morphing is held at its first
-   * value because setPeriodicWave cannot be scheduled.
+   * Schedule the slow Haas wander ahead of time, for OfflineAudioContext
+   * renders where no timer runs. (The pulse's own variation comes from the
+   * modulator buffer; see bufferModulation.)
    */
   scheduleOrganic(fromSeconds: number, toSeconds: number, stepSeconds = 0.05): void {
     for (let t = fromSeconds; t < toSeconds; t += stepSeconds) {
-      const p = this.state.preset;
-      const o = organicAt(p, t, this.seed);
-      const a = appliedValues(this.state);
-      this.lfo.frequency.setTargetAtTime(o.rateHz, t, 0.05);
-      this.lfoGain.gain.setTargetAtTime(a.depth * o.depthFactor, t, 0.08);
+      const o = organicAt(this.state.preset, t, this.seed);
       this.haas.delayTime.setTargetAtTime(Math.max(0.0003, o.haasMs / 1000), t, 0.1);
     }
   }
@@ -249,7 +284,8 @@ export class CimEngine {
     const p = this.state.preset;
     const [lo, hi] = p.band;
     this.filters.forEach((f, i) => f.frequency.setTargetAtTime(i < 2 ? lo : hi, now, 0.05));
-    this.lfo.frequency.setTargetAtTime(p.rateHz, now, 0.05);
+    if (this.lfo) this.lfo.frequency.setTargetAtTime(p.rateHz, now, 0.05);
+    else this.source?.setPreset(p);
     if (p.noise !== this.noiseColour) this.swapNoise(p.noise, now);
   }
 

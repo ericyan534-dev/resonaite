@@ -9,6 +9,8 @@ export default defineConfig({
   build: { target: 'es2022', assetsInlineLimit: 0 },
   server: {
     proxy: { '/api': API },
+    // presets/cim.json sits at the repository root, shared with the Python renderer.
+    fs: { allow: ['..'] },
   },
   test: { include: ['src/**/*.test.ts', 'src/**/*.test.jsx'], environment: 'node' },
 });

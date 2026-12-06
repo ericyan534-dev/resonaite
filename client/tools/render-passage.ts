@@ -11,7 +11,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { OfflineAudioContext } from 'node-web-audio-api';
-import { CimEngine, type EngineState } from '../src/engine/cim';
+import { CimEngine, bufferModulation, type EngineState } from '../src/engine/cim';
 import { PRESETS, type ModeId } from '../src/engine/presets';
 import { initialState, targetsFor } from '../src/control/law';
 
@@ -42,8 +42,9 @@ async function render([l, r]: [Float32Array<ArrayBuffer>, Float32Array<ArrayBuff
   const src = ctx.createBufferSource();
   src.buffer = buf;
   // The engine is typed against the browser's Web Audio; node-web-audio-api implements the same interfaces.
-  const engine = new CimEngine(ctx as unknown as BaseAudioContext, src as unknown as AudioBufferSourceNode,
-    ctx.destination as unknown as AudioNode, state, 7);
+  const base = ctx as unknown as BaseAudioContext;
+  const engine = new CimEngine(base, src as unknown as AudioBufferSourceNode,
+    ctx.destination as unknown as AudioNode, state, 7, bufferModulation(base, state.preset, 7, l.length / SR));
   engine.scheduleOrganic(0, l.length / SR);
   src.start(0);
   const out = await ctx.startRendering();

@@ -5,7 +5,7 @@
  * the modulation index of the band envelope at the preset rate, with the same
  * envelope follower and spectrum the live display uses.
  */
-import { CimEngine, type EngineState } from '../src/engine/cim';
+import { CimEngine, bufferModulation, type EngineState } from '../src/engine/cim';
 import { ENVELOPE_RATE, EnvelopeFollower, envelopeRatio, modulationAt, modulationSpectrum } from '../src/engine/analysis';
 import { PRESETS, type ModeId } from '../src/engine/presets';
 import { initialState, targetsFor } from '../src/control/law';
@@ -33,7 +33,7 @@ async function render(buf: AudioBuffer, state: EngineState): Promise<AudioBuffer
   const ctx = new OfflineAudioContext(2, SR * SECONDS, SR);
   const src = ctx.createBufferSource();
   src.buffer = buf;
-  const engine = new CimEngine(ctx, src, ctx.destination, state, 7);
+  const engine = new CimEngine(ctx, src, ctx.destination, state, 7, bufferModulation(ctx, state.preset, 7, SECONDS));
   engine.scheduleOrganic(0, SECONDS);
   src.start(0, OFFSET);
   return ctx.startRendering();
