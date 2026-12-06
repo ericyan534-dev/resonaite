@@ -55,6 +55,12 @@ export function Home({ theme, currentTrack, onToggle, resume, sessionActive = fa
           </PrimaryButton>
         </div>
       </section>
+      {document.documentElement.dataset.edition === 'studio' && trackAlbum && <section className="r-programme">
+        <h2 className="r-h2">From {trackAlbum.title}</h2>
+        <TrackList theme={theme} tracks={data.tracks.filter(t => t.albumId === trackAlbum.id).slice(0, 3)}
+          currentId={currentId} playing={playing} onPlay={onPlay} />
+      </section>}
+      {document.documentElement.dataset.edition === 'atlas' && <p className="r-place">{theme.name} · {theme.description}</p>}
       <details className="r-home-drawer"><summary>Plan a session</summary>
         <ModePicker onOpen={(m) => onSessionStart(SESSION_PRESETS[m])} />
       <section className="r-rings-home" aria-labelledby="rings-title">

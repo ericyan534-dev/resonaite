@@ -187,7 +187,7 @@ function About({ theme, onBack }) {
         ))}
       </ul>
       <p className="r-note" style={{ marginTop: 24 }}>
-        By Liqian (Eric) Yan · <a href="https://liqianyan.com">liqianyan.com</a> · <a href="https://github.com/ericyan534-dev/resonaite">source code</a>
+        By Liqian (Eric) Yan · <a href={document.documentElement.dataset.portfolio || "https://liqianyan.com"}>liqianyan.com</a> · <a href="https://github.com/ericyan534-dev/resonaite">source code</a>
       </p>
     </div>
   );

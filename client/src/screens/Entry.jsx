@@ -14,6 +14,11 @@ export function Entry({ theme, onEnter, onUnlockAudio }) {
   const [mode, setMode] = useState('choose'); // choose | signin | register
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const edition = document.documentElement.dataset.edition;
+  const titles = {
+    foundry: 'Listen closely.', parallel: 'Music for the moment.', atlas: theme.name,
+    studio: 'The listening room.', letter: 'Take a moment here.',
+  };
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -48,9 +53,11 @@ export function Entry({ theme, onEnter, onUnlockAudio }) {
           <div className="r-entry-brand"><Mark size={40} /><span style={{ fontFamily: SERIF }}>resonaite</span></div>
           {mode === 'choose' ? (
             <>
-              <h1 className="r-entry-title" style={{ fontFamily: SERIF }}>A place to listen.</h1>
+              <h1 className="r-entry-title" style={{ fontFamily: SERIF }}>{titles[edition] || 'A place to listen.'}</h1>
               <p className="r-entry-lede">
-                Choose a piece for focus, rest or sleep. The landscape changes with the hour.
+                {edition === 'atlas' ? theme.description + ' Start a piece in this landscape.' :
+                  edition === 'letter' ? 'Settle into a piece of music. The light on the water follows the hour.' :
+                  'Choose a piece for focus, rest or sleep. The landscape changes with the hour.'}
               </p>
               <PrimaryButton theme={theme} onClick={start} disabled={busy} className="r-btn-large">
                 <Play size={20} aria-hidden="true" /> {busy ? 'Starting…' : 'Start listening'}

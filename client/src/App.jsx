@@ -354,7 +354,7 @@ function Shell() {
                     <Sparkles size={14} aria-hidden="true" /> {gen === 'generating' ? 'Making your piece' : 'Your piece is ready'}
                   </button>
                 )}
-                <a className="r-byline" href="https://liqianyan.com">by Liqian (Eric) Yan · liqianyan.com</a>
+                <a className="r-byline" href={document.documentElement.dataset.portfolio || "https://liqianyan.com"}>by Liqian (Eric) Yan · liqianyan.com</a>
               </div>
             </header>
             {playError && (

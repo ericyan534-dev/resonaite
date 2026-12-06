@@ -812,3 +812,33 @@ input[type='range'] { height: 44px; }
 @media(max-width: 760px) {
   .r-veil-entry { background: linear-gradient(0deg, rgba(4,9,7,.94) 0%, rgba(4,9,7,.82) 25%, rgba(4,9,7,.58) 47%, rgba(4,9,7,.06) 69%, transparent 100%); }
 }
+
+/* Give the existing live landscape room; read and play directly on the shore. */
+html[data-edition] .r-programme{max-width:640px;padding:18px 0}
+html[data-edition] .r-place{border-left:2px solid var(--accent);padding:8px 14px;color:#f0f6f2}
+html[data-edition=foundry] .r-entry-inner{border-left:2px solid #bad6c3;padding-left:clamp(16px,3vw,40px)}
+html[data-edition=foundry] .r-entry-title{font-size:clamp(48px,7vw,92px)}
+html[data-edition=foundry] .r-arrival{border-bottom:1px solid #b3cabe}
+html[data-edition=parallel] .r-entry-inner:has(.r-entry-account){width:min(820px,100%);display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);column-gap:clamp(1rem,4vw,5rem)}
+html[data-edition=parallel] .r-entry-inner>*{grid-column:1}
+html[data-edition=parallel] .r-entry-inner .r-entry-account{grid-column:2;grid-row:3/span 3;align-self:center;border-left:1px solid #c6d7cf;padding-left:1.4rem}
+html[data-edition=parallel] .r-entry-alt{display:grid;justify-items:start}
+html[data-edition=parallel] .r-entry-alt>span{display:none}
+html[data-edition=atlas] .r-entry{align-items:flex-end;padding-bottom:clamp(52px,10vh,120px)}
+html[data-edition=atlas] .r-entry-inner{background:#10251fe8;padding:clamp(16px,2vw,32px);gap:10px;border-top:3px solid #b5d9b2}
+html[data-edition=atlas] .r-entry-brand{margin:0}
+html[data-edition=studio] .r-entry{justify-content:center;text-align:center}
+html[data-edition=studio] .r-entry-inner{justify-items:center;background:#10231fe5;padding:clamp(20px,3vw,44px);border-block:1px solid #8ea99d}
+html[data-edition=studio] .r-entry-form{text-align:left}
+html[data-edition=studio] .r-arrival{padding-top:18vh}
+html[data-edition=letter] .r-entry-inner{max-width:450px;gap:14px}
+html[data-edition=letter] .r-entry-brand{border-bottom:1px solid #b5ccc2;width:100%;padding:0 0 12px}
+html[data-edition=letter] .r-entry-title{font-style:italic}
+html[data-edition=letter] .r-arrival{max-width:520px}
+@media(max-width:650px){html[data-edition=parallel] .r-entry-inner:has(.r-entry-account){display:flex;flex-direction:column;align-items:flex-start}html[data-edition=parallel] .r-entry-inner .r-entry-account{align-self:stretch;border-left:0;border-top:1px solid #b9cabe;padding-left:0}html[data-edition=parallel] .r-entry-alt{display:flex;flex-wrap:wrap}html[data-edition=atlas] .r-entry{padding-bottom:24px}html[data-edition=studio] .r-entry{padding-inline:18px}}
+html[data-edition=foundry] .r-coll-head{border-left:2px solid var(--accent);padding-left:1rem}
+html[data-edition=parallel] .r-coll-head{border-bottom:3px double #78988a;padding-bottom:1rem}
+html[data-edition=atlas] .r-coll-head{border-top:2px solid #b5d9b2;padding-top:1.1rem}
+html[data-edition=studio] .r-coll-head{background:#132821eb;padding:clamp(18px,3vw,36px)}
+html[data-edition=letter] .r-coll-head{max-width:45rem}.r-coll-head .r-display{overflow-wrap:break-word}
+html[data-edition=letter] .r-coll-head h1{font-style:italic}
