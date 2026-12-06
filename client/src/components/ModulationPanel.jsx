@@ -10,7 +10,8 @@ import { MODE_IDS, PRESETS } from '../engine/presets';
 import { GainScope, PulseScope, Readouts, usePulseReadout } from './ModulationDisplay';
 import { SourceLine } from './SignalSheet';
 import { Chip } from '../ui/primitives';
-import { useEscape } from '../ui/hooks';
+import { useDialogFocus, useEscape } from '../ui/hooks';
+import { SERIF } from '../ui/type';
 
 export function EffectKeys({ theme }) {
   const engine = useEngine();
@@ -61,42 +62,44 @@ export function ModulationPanel({ theme, show, onClose, onOpenSignal, playing })
   const close = useCallback(() => onClose(), [onClose]);
   useEscape(show, close);
   useEffect(() => { if (show) ref.current?.querySelector('button')?.focus(); }, [show]);
+  useDialogFocus(ref, show);
   if (!show) return null;
 
   return (
     <>
       <div className="r-backdrop r-backdrop-light" onClick={close} aria-hidden="true" />
-      <section ref={ref} className="r-modpanel" role="dialog" aria-modal="true" aria-labelledby="mod-title"
-        style={{ background: theme.colors.bg2, borderColor: theme.colors.glassBorder, color: theme.colors.text }}>
-        <header className="r-sheet-head">
-          <h2 id="mod-title" className="r-h2">Modulation</h2>
-          <button type="button" className="r-icon-btn" onClick={close} aria-label="Close the modulation panel"><X size={18} /></button>
-        </header>
-        <p className="r-note">
-          The engine adds the music&apos;s middle band back on top of it and swings its level at the preset rate.
-          Bypass plays the original; ×4 makes the swing four times deeper so it is easy to hear.
-        </p>
-
-        <div className="r-chip-row" role="group" aria-label="Preset" style={{ marginTop: 14 }}>
-          <Chip theme={theme} on={!engine.active} onClick={() => engine.setActive(false)}>Off</Chip>
-          {MODE_IDS.map((id) => (
-            <Chip key={id} theme={theme} on={engine.active && engine.mode === id}
-              onClick={() => { engine.setMode(id); engine.setActive(true); }}>
-              {PRESETS[id].name} {PRESETS[id].rateHz} Hz
-            </Chip>
-          ))}
+      <section ref={ref} className="r-shore r-shore-mod" role="dialog" aria-modal="true" aria-labelledby="mod-title"
+        style={{ color: theme.colors.text }}>
+        <div className="r-shore-in">
+          <div className="r-shore-controls">
+            <header className="r-sheet-head">
+              <h2 id="mod-title" className="r-h2" style={{ fontFamily: SERIF }}>Modulation</h2>
+              <button type="button" className="r-icon-btn" onClick={close} aria-label="Close the modulation panel"><X size={18} /></button>
+            </header>
+            <p className="r-note">
+              The engine adds the music&apos;s middle band back on top of it and swings its level at the preset rate.
+              Bypass plays the original; ×4 makes the swing four times deeper so it is easy to hear.
+            </p>
+            <div className="r-chip-row" role="group" aria-label="Preset" style={{ marginTop: 14 }}>
+              <Chip theme={theme} on={!engine.active} onClick={() => engine.setActive(false)}>Off</Chip>
+              {MODE_IDS.map((id) => (
+                <Chip key={id} theme={theme} on={engine.active && engine.mode === id}
+                  onClick={() => { engine.setMode(id); engine.setActive(true); }}>
+                  {PRESETS[id].name} {PRESETS[id].rateHz} Hz
+                </Chip>
+              ))}
+            </div>
+            <div className="r-modpanel-row">
+              <EffectKeys theme={theme} />
+              <button type="button" className="r-linkbtn" onClick={onOpenSignal}>Signal and control law</button>
+            </div>
+            <SourceLine theme={theme} />
+            <Readouts theme={theme} />
+          </div>
+          <div className="r-shore-scopes">
+            <LiveScopes theme={theme} playing={playing && engine.active} />
+          </div>
         </div>
-
-        <div className="r-modpanel-row">
-          <EffectKeys theme={theme} />
-          <button type="button" className="r-pill" onClick={onOpenSignal} style={{ borderColor: theme.colors.glassBorder, color: theme.colors.text }}>
-            Signal and control law
-          </button>
-        </div>
-        <SourceLine theme={theme} />
-
-        <LiveScopes theme={theme} playing={playing && engine.active} />
-        <Readouts theme={theme} />
       </section>
     </>
   );

@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useSignal } from '../signal/SignalContext';
-import { useEscape } from '../ui/hooks';
+import { useDialogFocus, useEscape } from '../ui/hooks';
 import { GhostButton, PrimaryButton } from '../ui/primitives';
 import { SERIF } from '../ui/type';
 import { Meadow } from './Meadow';
@@ -64,6 +64,7 @@ export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
   }, [show, startSimulated]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (show) ref.current?.querySelector('h2')?.focus(); }, [show, step]);
+  useDialogFocus(ref, show);
 
   // Good contact held for three seconds moves the flow on.
   useEffect(() => {
@@ -91,8 +92,9 @@ export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
   return (
     <>
       <div className="r-backdrop" onClick={close} aria-hidden="true" />
-      <section ref={ref} className="r-sheet r-flow" role="dialog" aria-modal="true" aria-labelledby="hs-title"
-        style={{ background: theme.colors.bg2, borderColor: theme.colors.glassBorder, color: theme.colors.text }}>
+      <section ref={ref} className="r-shore r-shore-flow" role="dialog" aria-modal="true" aria-labelledby="hs-title"
+        style={{ color: theme.colors.text }}>
+        <div className="r-shore-in">
         <header className="r-sheet-head">
           <div>
             <p className="r-eyebrow" style={{ color: theme.colors.accent, margin: 0 }}>
@@ -188,6 +190,7 @@ export function HeadsetFlow({ theme, show, onClose, startSimulated = false }) {
             </div>
           </div>
         )}
+        </div>
       </section>
     </>
   );

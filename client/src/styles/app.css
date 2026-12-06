@@ -643,3 +643,69 @@ input[type='range'] { accent-color: var(--accent); height: 24px; cursor: pointer
 @media (max-width: 760px) {
   .r-page-home .r-arrival::before { inset: -40px -24px -30px -24px; background: radial-gradient(ellipse 80% 62% at 40% 52%, rgba(4,9,7,0.82) 0%, rgba(4,9,7,0.7) 52%, rgba(4,9,7,0) 82%); }
 }
+
+/* The end-of-session chart: drawn straight on the landscape, no box. */
+.r-summary-trace { max-width: 980px; margin: 28px auto 0; padding: 0 4px; }
+.r-trace { display: block; width: 100%; }
+.r-summary-trace .r-note { max-width: 70ch; margin-top: 10px; }
+.r-start-baseline { margin-top: 14px; max-width: 620px; }
+
+/* ── Instruments on the shore ──────────────────────────────────────────
+   The modulation panel, the signal sheet and the headset flow are not
+   boxes on top of the place: they rise out of the water at the bottom of
+   the landscape, as a darkening of it, with the place still visible above.
+   The scopes are drawn straight on that water (no panel behind them). */
+.r-backdrop-light { background: linear-gradient(180deg, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0.3) 100%); }
+.r-shore {
+  position: fixed; z-index: 51; left: 0; right: 0;
+  bottom: var(--bottom-stack, 160px);
+  max-height: calc(100dvh - var(--bottom-stack, 160px) - 16px);
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 72px 0 22px;
+  background: linear-gradient(180deg, rgba(3,8,6,0) 0, rgba(3,8,6,0.8) 72px, rgba(3,8,6,0.9) 180px, rgba(3,8,6,0.94) 100%);
+}
+.r-shore-in {
+  width: min(1120px, calc(100% - 48px)); margin: 0 auto;
+  display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 20px 56px; align-items: start;
+}
+.r-shore-flow .r-shore-in { grid-template-columns: minmax(0, 1fr); width: min(680px, calc(100% - 32px)); }
+.r-shore .r-sheet-head { align-items: flex-start; }
+.r-shore .r-h2 { font-size: 30px; font-weight: 400; letter-spacing: -0.01em; }
+.r-shore-controls { display: grid; gap: 12px; align-content: start; }
+.r-shore-controls > * { margin-top: 0; }
+.r-shore-scopes { display: grid; gap: 20px; min-width: 0; }
+.r-shore-mod .r-scopes { margin-top: 6px; }
+.r-shore .r-sheet-grid { margin-top: 0; gap: 32px; }
+.r-shore .r-readouts { margin-top: 4px; grid-template-columns: repeat(3, 1fr) !important; row-gap: 12px; }
+.r-shore .r-readouts div:nth-child(4) { border-left: 0; padding-left: 0; }
+.r-law-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin: 6px 0 0; }
+.r-law-actions .r-linkbtn[disabled] { opacity: 0.55; cursor: not-allowed; text-decoration: none; }
+@media (max-width: 760px) {
+  .r-shore { bottom: 0; z-index: 61; max-height: 94dvh; padding: 44px 0 calc(20px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(3,8,6,0) 0, rgba(3,8,6,0.94) 44px, #040a07 140px); }
+  .r-shore-in { grid-template-columns: minmax(0, 1fr); width: calc(100% - 32px); gap: 18px; }
+  .r-shore .r-sheet-grid { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+}
+
+/* The session's instruments: the same marks on the water, no panel. */
+.r-instruments summary::after { content: ''; width: 8px; height: 8px; margin-left: 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform 160ms ease-out; }
+.r-instruments[open] summary::after { transform: rotate(-135deg) translate(-2px, 0); }
+.r-instruments[open] .r-session-engine { padding: 8px 0 18px; background: none; border-radius: 0; }
+@media (max-width: 760px) { .r-instruments { margin-left: 16px; margin-right: 16px; } }
+
+/* Touch: every control is at least 44 px to the finger, whatever it looks like. */
+.r-linkbtn { min-height: 44px; display: inline-flex; align-items: center; }
+.r-chip { min-height: 44px; }
+.r-pill { min-height: 44px; }
+.r-switch::before { content: ''; position: absolute; inset: -8px -2px; }
+input[type='range'] { height: 44px; }
+@media (max-width: 760px) { .r-player-inner .r-seek input { height: 44px; margin: -11px 0; } }
+
+/* While an instrument is open the page's own words step back and the
+   place stays: the landscape and the instrument, nothing else. */
+.r-app #content, .r-app .r-topbar { transition: opacity 220ms ease-out; }
+.r-app[data-shore] #content { opacity: 0.06; pointer-events: none; }
+.r-app[data-shore] .r-topbar .r-top-right { opacity: 0.3; }
+@media (prefers-reduced-motion: reduce) { .r-app #content { transition: none; } }
+.r-meadow canvas { background: none; border-radius: 0; }
+.r-instr-source { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }

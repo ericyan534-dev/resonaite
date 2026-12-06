@@ -8,11 +8,19 @@ import { LiveAudio } from './live';
 import { PRESETS } from '../engine/presets';
 import { appliedValues } from '../engine/cim';
 import { initialState, step, targetsFor, direction } from '../control/law';
+import { BASELINE_SECONDS, baselineOf, calibrate } from '../control/baseline';
 import { useSignal } from '../signal/SignalContext';
 
 const EngineContext = createContext(null);
 const ControlContext = createContext(null);
 const STORE = 'resonaite:engine';
+const BASELINES = 'resonaite:baselines';
+
+/** Baselines are kept per signal source and mode: a person's alpha share is not their engagement. */
+const baselineKey = (sourceId, mode) => `${sourceId}:${mode}`;
+function loadBaselines() {
+  try { return JSON.parse(localStorage.getItem(BASELINES) || '{}') || {}; } catch { return {}; }
+}
 
 function loadSaved() {
   try {
@@ -58,6 +66,17 @@ export function EngineProvider({ children }) {
 
   const stateRef = useRef({ active, mode, bypass, exaggerate, adaptive });
   stateRef.current = { active, mode, bypass, exaggerate, adaptive };
+
+  // Baseline calibration: a minute of readings sets the law to the person.
+  const [baselines, setBaselines] = useState(loadBaselines);
+  const baselinesRef = useRef(baselines);
+  baselinesRef.current = baselines;
+  const [calibration, setCalibration] = useState(null);
+  const calibrationRef = useRef(null);
+  const specFor = useCallback((m, sourceId) => {
+    const b = baselinesRef.current[baselineKey(sourceId, m)];
+    return b ? calibrate(PRESETS[m].control, b) : PRESETS[m].control;
+  }, []);
 
   const engineState = useCallback(() => {
     const s = stateRef.current;
@@ -168,13 +187,65 @@ export function EngineProvider({ children }) {
     const s = stateRef.current;
     // The law only moves while music is being shaped; paused, it holds.
     if (!soundingRef.current || !s.adaptive || sample.quality !== 'good') return;
-    const spec = PRESETS[s.mode].control;
-    const x = sample.manual ? signal.manualRef.current[s.mode] : sample.metrics?.[spec.metric];
+    const base = PRESETS[s.mode].control;
+    const x = sample.manual ? signal.manualRef.current[s.mode] : sample.metrics?.[base.metric];
     if (typeof x !== 'number') return;
-    controllerRef.current = step(spec, controllerRef.current, x, sample.dt);
+    const cal = calibrationRef.current;
+    if (cal && !sample.manual) {
+      // While learning the baseline the preset holds; each good reading is kept.
+      cal.values.push(x);
+      if (cal.values.length >= BASELINE_SECONDS) {
+        const b = baselineOf(cal.values);
+        if (b) {
+          const next = { ...baselinesRef.current, [cal.key]: { ...b, at: Date.now() } };
+          baselinesRef.current = next;
+          setBaselines(next);
+          try { localStorage.setItem(BASELINES, JSON.stringify(next)); } catch { /* private browsing */ }
+        }
+        calibrationRef.current = null;
+        setCalibration(null);
+      } else {
+        setCalibration({ key: cal.key, seconds: cal.values.length, of: BASELINE_SECONDS });
+      }
+      return;
+    }
+    controllerRef.current = step(specFor(s.mode, signal.sourceId), controllerRef.current, x, sample.dt);
     setController(controllerRef.current);
     push();
-  }), [signal, push]);
+  }), [signal, push, specFor]);
+
+  /** Start learning the baseline for the current source and mode (not for the dial). */
+  const startCalibration = useCallback(() => {
+    if (signal.sourceId === 'manual') return false;
+    const key = baselineKey(signal.sourceId, stateRef.current.mode);
+    calibrationRef.current = { key, values: [] };
+    controllerRef.current = initialState();
+    setController(controllerRef.current);
+    setCalibration({ key, seconds: 0, of: BASELINE_SECONDS });
+    push();
+    return true;
+  }, [signal.sourceId, push]);
+
+  const cancelCalibration = useCallback(() => {
+    calibrationRef.current = null;
+    setCalibration(null);
+  }, []);
+
+  /** Forget the baseline for the current source and mode: back to the preset's anchors. */
+  const clearBaseline = useCallback(() => {
+    const key = baselineKey(signal.sourceId, stateRef.current.mode);
+    const next = { ...baselinesRef.current };
+    delete next[key];
+    baselinesRef.current = next;
+    setBaselines(next);
+    try { localStorage.setItem(BASELINES, JSON.stringify(next)); } catch { /* private browsing */ }
+  }, [signal.sourceId]);
+
+  // A change of source or mode ends a calibration that was for another one.
+  useEffect(() => {
+    const cal = calibrationRef.current;
+    if (cal && cal.key !== baselineKey(signal.sourceId, mode)) { calibrationRef.current = null; setCalibration(null); }
+  }, [signal.sourceId, mode]);
 
   // Stand-in signals (the recording, the simulation, the dial) pause with the music.
   const { setListening } = signal;
@@ -194,8 +265,10 @@ export function EngineProvider({ children }) {
     active, mode, bypass, exaggerate, adaptive,
     preset: PRESETS[mode],
     ensureAudio, registerElement, pauseSoftly, bell,
+    startCalibration, cancelCalibration, clearBaseline,
     setMode, setActive: setActiveMod, setBypass, setExaggerate, setAdaptive,
   }), [ready, sounding, active, mode, bypass, exaggerate, adaptive, ensureAudio, registerElement, pauseSoftly, bell,
+    startCalibration, cancelCalibration, clearBaseline,
     setMode, setActiveMod, setBypass, setExaggerate, setAdaptive]);
 
   // Changes every signal frame; only the displays read it.
@@ -204,8 +277,15 @@ export function EngineProvider({ children }) {
     const ctl = adaptive ? controller : initialState();
     const st = { preset, targets: targetsFor(preset, ctl), bypass: !active || bypass, exaggerate };
     // `applied` is what the engine would add while music plays; `resting` says it is adding nothing now.
-    return { controller: ctl, applied: appliedValues(st), targets: st.targets, direction: direction(ctl), resting: !sounding };
-  }, [mode, adaptive, controller, active, bypass, exaggerate, sounding]);
+    const key = baselineKey(signal.sourceId, mode);
+    const baseline = signal.sourceId === 'manual' ? null : baselines[key] || null;
+    const spec = baseline ? calibrate(preset.control, baseline) : preset.control;
+    return {
+      controller: ctl, applied: appliedValues(st), targets: st.targets, direction: direction(ctl), resting: !sounding,
+      // The law as it applies to this person: the preset's, or moved to their baseline.
+      spec, baseline, calibration: calibration && calibration.key === key ? calibration : null,
+    };
+  }, [mode, adaptive, controller, active, bypass, exaggerate, sounding, baselines, calibration, signal.sourceId]);
 
   return (
     <EngineContext.Provider value={value}>

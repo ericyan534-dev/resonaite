@@ -9,7 +9,7 @@
  */
 import { useRef } from 'react';
 import { useSignal } from '../signal/SignalContext';
-import { useEngine } from '../audio/EngineContext';
+import { useControl, useEngine } from '../audio/EngineContext';
 import { deriveMetrics } from '../signal/metrics';
 import { curveAt } from '../control/law';
 import { PRESETS } from '../engine/presets';
@@ -24,8 +24,8 @@ function hexRgb(h) {
 }
 
 /** Readings as { x, depthMul, poor } for a mode; exported for tests. */
-export function bladesFor(history, mode, manualValue) {
-  const spec = PRESETS[mode].control;
+export function bladesFor(history, mode, manualValue, law = PRESETS[mode].control) {
+  const spec = law;
   return history.map((h) => {
     const x = manualValue ?? deriveMetrics({ bands: h.bands, meditation: h.meditation ?? 50 })[spec.metric];
     return { x, depthMul: curveAt(spec, x).depthMul, poor: (h.poor ?? 0) >= 51 };
@@ -38,14 +38,15 @@ export function Meadow({ theme, height = 120 }) {
   const engine = useEngine();
   const reduced = usePrefersReducedMotion();
   const mode = engine.mode;
-  const spec = PRESETS[mode].control;
+  // The law as it applies to this person (moved to their baseline once they have one).
+  const { spec } = useControl();
   const manual = signal.sourceId === 'manual' ? signal.manual[mode] : undefined;
   const history = manual !== undefined
     ? Array.from({ length: SLOTS }, () => ({ bands: null }))
     : signal.history;
   const blades = manual !== undefined
     ? history.map(() => ({ x: manual, depthMul: curveAt(spec, manual).depthMul, poor: false }))
-    : bladesFor(history, mode);
+    : bladesFor(history, mode, undefined, spec);
   const live = useRef({});
   // The grass moves while readings arrive (music sounding, or a headset on); at rest it stands still.
   const moving = !reduced && (engine.sounding || signal.sourceId.startsWith('headset'));

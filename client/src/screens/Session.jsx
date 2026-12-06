@@ -13,6 +13,8 @@ import { PRESETS } from '../engine/presets';
 import { MOODS } from '../theme/themes';
 import { MOOD_LABEL } from './Mood';
 import { SessionRecord } from '../components/SessionRecord';
+import { SessionTrace } from '../components/SessionTrace';
+import { traceCsv } from '../scene/trace';
 import { ModePicker } from '../components/ModePicker';
 import { HistoryRings } from '../components/HistoryRings';
 import { GrowthRings } from '../scene/GrowthRings';
@@ -52,7 +54,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   const data = useData();
   const engine = useEngine();
   const signal = useSignal();
-  const { controller, direction } = useControl();
+  const { controller, direction, spec: lawSpec, baseline, calibration } = useControl();
 
   const [phase, setPhase] = useState('greeting');
   // The last plan is remembered; a suggestion from Home replaces it.
@@ -79,10 +81,20 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   const [rings, setRings] = useState([]);
   const [currentRing, setCurrentRing] = useState(null);
   const minuteSamples = useRef([]);
+  // The recorder: one row a second while the session's music plays.
+  const trace = useRef([]);
+  const [traceRows, setTraceRows] = useState([]);
+  const startedAt = useRef(null);
+  // Learn the listener's baseline in the first minute (not with the dial).
+  const [learn, setLearn] = useState(null);
   const controlRef = useRef(null);
   const ringsRef = useRef([]);
   ringsRef.current = currentRing && currentRing.fraction > 0.15 ? [...rings, currentRing] : rings;
-  controlRef.current = { depth: engine.active && !engine.bypass ? controller.depthMul * (engine.exaggerate ? 4 : 1) : 0, x: signal.sourceId === 'manual' ? signal.manual[mode] : signal.metrics?.[PRESETS[mode].control.metric] };
+  const roundRef = useRef(1);
+  roundRef.current = round;
+  controlRef.current = {
+    depthMul: controller.depthMul, quality: signal.quality, label: signal.label,
+    bypass: engine.bypass || !engine.active, exaggerate: engine.exaggerate, absDepth: engine.active && !engine.bypass ? Math.min(PRESETS[mode].depth * controller.depthMul, PRESETS[mode].control.maxDepth) * (engine.exaggerate ? 4 : 1) : 0, depth: engine.active && !engine.bypass ? controller.depthMul * (engine.exaggerate ? 4 : 1) : 0, x: signal.sourceId === 'manual' ? signal.manual[mode] : signal.metrics?.[PRESETS[mode].control.metric] };
 
   const audio = useRef(null);
   const breakAudio = useRef(null);
@@ -207,6 +219,11 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
       const [lo, hi] = PRESETS[mode].control.range;
       const sig = typeof c.x === 'number' ? Math.min(1, Math.max(0, (c.x - lo) / (hi - lo))) : 0.5;
       minuteSamples.current.push({ depth: c.depth, signal: sig });
+      trace.current.push({
+        t: trace.current.length + 1, round: roundRef.current,
+        metric: typeof c.x === 'number' ? c.x : null, quality: c.quality, source: c.label,
+        depthMul: c.depthMul, depth: c.absDepth, bypass: c.bypass, exaggerate: c.exaggerate,
+      });
       if (minuteSamples.current.length >= 60) {
         const done = ringOf(minuteSamples.current);
         minuteSamples.current = [];
@@ -272,6 +289,8 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     audio.current.pause();
     breakAudio.current.pause();
     setSummary({ seconds: Math.round(focusSeconds.current), rounds: roundsDone.current, early });
+    setTraceRows(trace.current.slice());
+    engine.cancelCalibration();
     setPhase('complete');
     engine.setMode(mode);
     onEnded?.(track);
@@ -324,6 +343,9 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     focusSeconds.current = 0;
     roundsDone.current = 0;
     minuteSamples.current = [];
+    trace.current = [];
+    setTraceRows([]);
+    startedAt.current = new Date();
     setRings([]);
     setCurrentRing(null);
     setRound(1);
@@ -331,6 +353,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     setLeft(sessionLen * 60);
     setRunning(true);
     onActiveChange(true);
+    if ((learn === null ? !baseline : learn) && signal.sourceId !== 'manual' && engine.adaptive) engine.startCalibration();
     void play(playlist[0]);
     try {
       const d = await apiJson('/api/sessions', { method: 'POST', body: JSON.stringify({ presetName: mode, moodBefore }) });
@@ -396,6 +419,9 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
 
   useEffect(() => () => { audio.current.pause(); breakAudio.current.pause(); }, []);
 
+  // Learning is offered with a real or stand-in signal and the adaptive law on; by default only when there is no baseline yet.
+  const canLearn = signal.sourceId !== 'manual' && engine.adaptive;
+  const learnNow = learn === null ? !baseline : learn;
   const totalMin = rounds * sessionLen + (rounds - 1) * breakLen;
   const plan = `${rounds > 1 ? `${rounds} rounds of ${sessionLen} minutes, ${breakLen}-minute breaks` : `One round of ${sessionLen} minutes`} · ${totalMin} minutes in all`;
 
@@ -456,6 +482,22 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
             <SourceLine theme={theme} compact />
             <button type="button" className="r-linkbtn" onClick={onConnectHeadset}>{signal.sourceId.startsWith('headset') ? 'Headset connection' : 'Connect a headset'}</button>
           </div>
+          {canLearn && (
+            <div className="r-setrow r-start-baseline">
+              <span>
+                <span className="r-switch-label">Learn my baseline in the first minute</span>
+                <span className="r-note">
+                  {baseline
+                    ? `Your ${lawSpec.metricLabel.toLowerCase()} usually sits near ${baseline.median.toFixed(2)}, so the law is centred there. Learning again replaces it.`
+                    : `For a minute the preset holds while your readings are gathered; then the law centres on your own ${lawSpec.metricLabel.toLowerCase()} instead of a typical one.`}
+                </span>
+              </span>
+              <button type="button" role="switch" aria-checked={learnNow} aria-label="Learn my baseline in the first minute" className="r-switch" onClick={() => setLearn(!learnNow)}
+                style={{ background: learnNow ? theme.colors.accent : theme.colors.glassBorder }}>
+                <span className="r-switch-knob" />
+              </button>
+            </div>
+          )}
         </section>
 
         <SectionTitle theme={theme} note={data.stats?.totalSessions ? `${data.stats.totalSessions} finished · ${Math.round(data.stats.totalSeconds / 60)} min` : undefined}>Your rings</SectionTitle>
@@ -498,10 +540,15 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
           <button type="button" className="r-linkbtn r-link-quiet" onClick={() => finish(true)}>End the session</button>
         </div>
         <details className="r-instruments">
-          <summary>Instruments: depth ×{controller.depthMul.toFixed(2)}, {engine.adaptive ? DIRECTION[direction] : 'fixed'}</summary>
+          <summary>{calibration
+            ? `Learning your baseline: ${calibration.of - calibration.seconds} s to go, the preset holds`
+            : `Instruments: depth ×${controller.depthMul.toFixed(2)}, ${engine.adaptive ? DIRECTION[direction] : 'fixed'}`}</summary>
           <div className="r-session-engine">
             <EffectKeys theme={theme} />
-            <SourceLine theme={theme} />
+            <div className="r-instr-source">
+              <SourceLine theme={theme} />
+              <button type="button" className="r-linkbtn" onClick={onConnectHeadset}>{signal.sourceId.startsWith('headset') ? 'Headset connection' : 'Connect a headset'}</button>
+            </div>
             <LiveScopes theme={theme} playing={running} height={96} />
           </div>
         </details>
@@ -531,6 +578,13 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
 
   // Complete: already saved; the mood can be added.
   const finalRings = ringsRef.current;
+  const csvName = `resonaite-${mode}-${(startedAt.current || new Date()).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`;
+  const csvHref = traceRows.length
+    ? `data:text/csv;charset=utf-8,${encodeURIComponent(traceCsv(traceRows, {
+      mode: PRESETS[mode].name, rateHz: PRESETS[mode].rateHz, started: (startedAt.current || new Date()).toISOString(),
+      metric: `${lawSpec.metricLabel} (${lawSpec.metricFormula})`, baseline: baseline ? baseline.median.toFixed(3) : 'preset',
+    }))}`
+    : '#';
   const meanDepth = finalRings.length ? finalRings.reduce((x, r) => x + r.depth, 0) / finalRings.length : 0;
   return (
     <div className="r-main r-page r-page-session r-page-summary">
@@ -555,6 +609,16 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
           <PrimaryButton theme={theme} style={{ marginTop: 20 }} onClick={done}>Done</PrimaryButton>
         </div>
       </div>
+      {traceRows.length > 1 && (
+        <section className="r-summary-trace" aria-label="How the session went">
+          <SessionTrace rows={traceRows} spec={lawSpec} theme={theme} />
+          <p className="r-note">
+            The line is your {lawSpec.metricLabel.toLowerCase()}, second by second; the shaded band is where the law holds the preset.
+            The water below is how deep the pulse went, ×1 at the dashed mark.
+            {' '}<a className="r-linkbtn" href={csvHref} download={csvName}>Download the record</a> (CSV, one row a second).
+          </p>
+        </section>
+      )}
     </div>
   );
 }

@@ -145,14 +145,14 @@ export function PulseScope({ height = 120, onReadout }) {
 
 export function LawPlot({ height = 120, hold = false }) {
   const engine = useEngine();
-  const { controller } = useControl();
+  const { controller, spec } = useControl();
   const c = useRef(controller);
   c.current = controller;
-  const presetRef = useRef(engine.preset);
-  presetRef.current = engine.preset;
+  const specRef = useRef(spec);
+  specRef.current = spec;
   const holdRef = useRef(hold);
   holdRef.current = hold;
-  const ref = useScope((s) => drawLaw(s, presetRef.current.control, c.current.held, c.current.depthMul, holdRef.current), [controller, hold, engine.preset], 200, true);
+  const ref = useScope((s) => drawLaw(s, specRef.current, c.current.held, c.current.depthMul, holdRef.current), [controller, hold, spec, engine.preset], 200, true);
   return <canvas ref={ref} aria-hidden="true" style={{ width: '100%', height, display: 'block' }} />;
 }
 

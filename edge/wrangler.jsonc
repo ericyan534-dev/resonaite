@@ -12,7 +12,9 @@
   "assets": {
     "directory": "../client/dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
+    // No fallback page here: a missing build file must be a 404 (src/missing.ts);
+    // the Worker shows the page for other addresses.
+    "not_found_handling": "none",
     "run_worker_first": ["/api/*", "/audio/*"]
   },
   "vars": {

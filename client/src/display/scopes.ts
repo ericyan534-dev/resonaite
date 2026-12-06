@@ -27,7 +27,8 @@ export function setPalette(p: Palette): void {
 
 const colours = (): Palette => palette;
 
-const FONT = '500 12px "IBM Plex Sans", system-ui, sans-serif';
+// 14 px: the app's floor for reading text holds on the charts too.
+const FONT = '500 14px "IBM Plex Sans", system-ui, sans-serif';
 
 
 /** A canvas that tracks its CSS size and device pixel ratio. */
@@ -64,15 +65,15 @@ export class Scope {
     this.g.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  /** The scopes are drawn straight onto the landscape: no panel behind them. */
   clear(): void {
-    this.g.fillStyle = colours().bg;
-    this.g.fillRect(0, 0, this.w, this.h);
+    this.g.clearRect(0, 0, this.w, this.h);
   }
 }
 
 /** Plot area inside a scope, leaving room for axis labels. */
 interface Frame { x0: number; y0: number; x1: number; y1: number }
-const inset = (s: Scope, left = 40, bottom = 22, top = 10, right = 12): Frame =>
+const inset = (s: Scope, left = 52, bottom = 26, top = 10, right = 12): Frame =>
   ({ x0: left, y0: top, x1: s.w - right, y1: s.h - bottom });
 
 function gridY(s: Scope, f: Frame, values: number[], toY: (v: number) => number, fmt: (v: number) => string): void {
@@ -87,7 +88,7 @@ function gridY(s: Scope, f: Frame, values: number[], toY: (v: number) => number,
     g.lineWidth = 1;
     g.beginPath(); g.moveTo(f.x0, y); g.lineTo(f.x1, y); g.stroke();
     g.fillStyle = c.label;
-    g.fillText(fmt(v), f.x0 - 6, y);
+    shadowed(g); g.fillText(fmt(v), f.x0 - 6, y); g.shadowBlur = 0;
   }
 }
 
@@ -102,8 +103,14 @@ function gridX(s: Scope, f: Frame, values: number[], toX: (v: number) => number,
     g.strokeStyle = c.grid;
     g.beginPath(); g.moveTo(x, f.y0); g.lineTo(x, f.y1); g.stroke();
     g.fillStyle = c.label;
-    g.fillText(fmt(v), x, f.y1 + 6);
+    shadowed(g); g.fillText(fmt(v), x, f.y1 + 6); g.shadowBlur = 0;
   }
+}
+
+/** A text label with the landscape's own dark behind it, so it reads over water or sky. */
+function shadowed(g: CanvasRenderingContext2D): void {
+  g.shadowColor = 'rgba(2,6,4,0.9)';
+  g.shadowBlur = 4;
 }
 
 /**
@@ -143,7 +150,7 @@ export function drawGain(s: Scope, mod: Float32Array, bed: number, live: boolean
 /** Modulation spectrum of the band, music alone against the engine's output. */
 export function drawSpectrum(s: Scope, before: ModulationSpectrum | null, after: ModulationSpectrum | null, rateHz: number): void {
   s.clear();
-  const f = inset(s, 44, 22, 10, 26);
+  const f = inset(s, 58, 26, 10, 30);
   const fMax = 30;
   const toX = (hz: number): number => f.x0 + (hz / fMax) * (f.x1 - f.x0);
   // Scale to the engine's line; the music's own movement is clipped at the top.
@@ -155,13 +162,10 @@ export function drawSpectrum(s: Scope, before: ModulationSpectrum | null, after:
   const toY = (m: number): number => f.y1 - (Math.min(m, top) / top) * (f.y1 - f.y0);
   const steps = [0, top / 2, top];
   gridY(s, f, steps, toY, (v) => `${(v * 100).toFixed(v * 100 < 10 && v > 0 ? 1 : 0)} %`);
-  gridX(s, f, [0, 5, 10, 15, 20, 25, 30], toX, (v) => `${v}`);
+  gridX(s, f, [0, 5, 10, 15, 20, 25, 30], toX, (v) => (v === 30 ? '30 Hz' : `${v}`));
 
   const g = s.g;
   const c = colours();
-  g.fillStyle = c.label;
-  g.textAlign = 'left';
-  g.fillText('Hz', f.x1 + 6, f.y1 + 6);
   const x = Math.round(toX(rateHz)) + 0.5;
   g.strokeStyle = c.marker;
   g.setLineDash([3, 3]);
@@ -194,7 +198,7 @@ const BAND_SYMBOLS: Record<(typeof BAND_NAMES)[number], string> = {
 /** The eight NeuroSky bands, each as a share of the total. */
 export function drawBands(s: Scope, shares: BandPowers | null, highlight: Set<string>): void {
   s.clear();
-  const f = inset(s, 40, 36, 10, 8);
+  const f = inset(s, 52, 42, 10, 8);
   const top = 0.6;
   const toY = (v: number): number => f.y1 - (Math.min(v, top) / top) * (f.y1 - f.y0);
   gridY(s, f, [0, 0.2, 0.4, 0.6], toY, (v) => `${Math.round(v * 100)} %`);
@@ -215,14 +219,14 @@ export function drawBands(s: Scope, shares: BandPowers | null, highlight: Set<st
     g.textBaseline = 'top';
     const [a, b] = BAND_SYMBOLS[name].split(' ');
     g.fillText(a ?? '', cx, f.y1 + 5);
-    if (b) g.fillText(b, cx, f.y1 + 19);
+    if (b) g.fillText(b, cx, f.y1 + 21);
   });
 }
 
 /** The control law: metric in, depth multiplier out, with the dead band and the live point. */
 export function drawLaw(s: Scope, spec: ControlLawSpec, held: number | null, depthMul: number, hold: boolean): void {
   s.clear();
-  const f = inset(s, 40, 22, 10, 12);
+  const f = inset(s, 52, 26, 10, 16);
   const [lo, hi] = spec.range;
   const toX = (x: number): number => f.x0 + ((x - lo) / (hi - lo)) * (f.x1 - f.x0);
   const toY = (m: number): number => f.y1 - (m / 2) * (f.y1 - f.y0);

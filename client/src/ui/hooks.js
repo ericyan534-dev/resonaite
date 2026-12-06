@@ -88,3 +88,32 @@ export function useMediaEvents(el, handlers) {
     return () => { for (const [type, fn] of bound) el.removeEventListener(type, fn); };
   }, [el, types]);
 }
+
+/**
+ * A modal sheet's keyboard contract: focus moves into it when it opens,
+ * Tab and Shift+Tab stay inside it, and when it closes focus goes back to
+ * whatever opened it (the chip in the player bar, a link on the page).
+ */
+export function useDialogFocus(ref, open) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const opener = document.activeElement;
+    const el = ref.current;
+    const items = () => [...(el?.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select, textarea, summary, [tabindex]:not([tabindex="-1"])') || [])]
+      .filter((n) => n.offsetParent !== null);
+    const onKey = (e) => {
+      if (e.key !== 'Tab' || !el) return;
+      const list = items();
+      if (!list.length) return;
+      const first = list[0];
+      const last = list[list.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !el.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (document.activeElement === last || !el.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (opener && opener instanceof HTMLElement && document.contains(opener)) opener.focus();
+    };
+  }, [ref, open]);
+}

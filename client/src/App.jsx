@@ -292,7 +292,7 @@ function Shell() {
   const listProps = { currentId: current?.id, playing, onPlay: (t, l) => playTrack(t, l) };
 
   return (
-    <div ref={appRef} className="r-app" style={cssVars}>
+    <div ref={appRef} className="r-app" style={cssVars} data-shore={modOpen || signalOpen || headsetOpen ? '' : undefined}>
       {/* The place itself: one landscape behind every screen, which the camera travels across. */}
       <LivingScene theme={theme} variant="stage" playing={playing || sessionActive} camera={CAMERA[screen === 'app' ? page : 'entry'] || CAMERA.home}
         growth={Math.min(1, (data.stats?.totalSeconds || 0) / (300 * 60))} />
