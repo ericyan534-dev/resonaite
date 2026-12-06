@@ -14,6 +14,7 @@ import { THEMES } from '../theme/themes';
 import { MODE_IDS, PRESETS } from '../engine/presets';
 import { BackLink, GhostButton, Panel, PageTitle, PrimaryButton, SectionTitle } from '../ui/primitives';
 import { SERIF } from '../ui/type';
+import { PrintRoom } from '../components/PrintRoom';
 import { coverBackground, THEME_HOUR } from '../scene/stills';
 import { useStillScene } from '../scene/LivingScene';
 import { usePrefersReducedMotion } from '../ui/hooks';
@@ -259,13 +260,17 @@ function HowItWorks({ theme, onBack }) {
         <li><strong>Simulated headset</strong> sends the simulator’s readings as ThinkGear packets through a stand-in port, so the pairing steps and the parser run as they would with a headset.</li>
       </ul>
       <h2 className="r-h2" style={{ fontFamily: SERIF }}>The scenes</h2>
-      <p>
+      {document.documentElement.dataset.edition ? (<p>
         Each theme is a place: a lake in a fir forest, a coast, a mountain lake, dunes. Its sky follows the clock on your device
         and the mode: clearer in Focus, warmer in Relax, dimmer in Sleep. Only what the app is doing moves it. The water rises and falls with the swing the engine
         applies, at a quarter of the pulse rate so the eye can follow it; Bypass and a paused track leave it still, and ×4 makes
         it heave. The trees and grass move with the signal the control law reads, the light in the air brightens with the
         music’s level, and mist comes in while a headset has poor contact.
-      </p>
+      </p>) : (
+        <p>Each landscape is an original digital print. In the listening room the light takes a tint from the time of day.
+          While music plays, its level and modulation stir the lake, surf, cloud or desert air. The signal steers the pace.
+          Turn off Moving scenes to keep the print still.</p>
+      )}
       <p>
         In a session, each minute you play lays down a growth ring around the clock: wider where the pulse went deeper, lighter
         where the signal sat higher. The Sessions page keeps the rings of every session you finish. The button in a scene’s corner
@@ -316,11 +321,22 @@ export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, n
           : <GhostButton theme={theme} onClick={() => setSub('account')}>Manage</GhostButton>}
       </Panel>
 
-      <SectionTitle theme={theme}>Place</SectionTitle>
-      <p className="r-note r-section-note">Where you listen. The sky follows the clock on this device.</p>
+      <div className="r-place-head"><SectionTitle theme={theme}>Place</SectionTitle>
+        {!document.documentElement.dataset.edition && <PrintRoom theme={theme} onSelect={onThemeChange} />}</div>
+      <p className="r-note r-section-note">Choose the landscape behind your music.</p>
       <div className="r-themes" role="radiogroup" aria-label="World">
         {Object.values(THEMES).map((t) => (
-          <button key={t.id} type="button" role="radio" aria-checked={t.id === themeKey} className="r-theme" onClick={() => onThemeChange(t.id)}>
+          <button key={t.id} type="button" role="radio" aria-checked={t.id === themeKey} className="r-theme" tabIndex={t.id === themeKey ? 0 : -1}
+            onKeyDown={(event) => {
+              const options = Array.from(event.currentTarget.parentNode.querySelectorAll('[role="radio"]'));
+              const index = options.indexOf(event.currentTarget);
+              const next = { ArrowRight: index + 1, ArrowDown: index + 1, ArrowLeft: index - 1, ArrowUp: index - 1, Home: 0, End: options.length - 1 }[event.key];
+              if (next === undefined) return;
+              event.preventDefault();
+              const option = options[(next + options.length) % options.length];
+              option.focus();
+              option.click();
+            }} onClick={() => onThemeChange(t.id)}>
             <span className="r-theme-art" style={{ background: coverBackground(t, 'focus', t.colors.bg3, { width: 320, height: 160 }, THEME_HOUR[t.id]) }} />
             <span className="r-theme-body">
               <span className="r-theme-name" style={{ fontFamily: SERIF }}>{t.name}</span>

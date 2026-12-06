@@ -12,6 +12,8 @@ import { SignalProvider, useSignal } from './signal/SignalContext';
 import { EngineProvider, useEngine } from './audio/EngineContext';
 import { DataProvider, useData } from './data/DataContext';
 import { useSky } from './scene/WorldBackdrop';
+import { PrintRoom } from './components/PrintRoom';
+import { ListeningPrint } from './scene/ListeningPrint';
 import { LivingScene } from './scene/LivingScene';
 import { Mark } from './components/Mark';
 import { Dock } from './components/Dock';
@@ -263,9 +265,14 @@ function Shell() {
   const openPlaylist = (p) => { setPlaylist(p); go('playlist'); };
   const startSession = (cfg) => { setSessionConfig({ ...cfg }); go('session'); };
 
-  const onEnter = (u, { autoplay: auto }) => {
+  const onEnter = (u, { autoplay: auto, fresh }) => {
     setUser(u);
-    if (u.theme && THEMES[u.theme]) setThemeKey(u.theme);
+    if (fresh && !document.documentElement.dataset.edition && localStorage.getItem('resonaite_theme') === themeKey) {
+      void api('/api/users/me', { method: 'PATCH', body: JSON.stringify({ theme: themeKey }) }).catch(() => {});
+    } else if (u.theme && THEMES[u.theme]) {
+      setThemeKey(u.theme);
+      localStorage.setItem('resonaite_theme', u.theme);
+    }
     setScreen('app');
     if (auto) setAutoplay(true);
     void data.refreshAll();
@@ -273,6 +280,7 @@ function Shell() {
   const changeTheme = async (id) => {
     setThemeKey(id);
     localStorage.setItem('resonaite_theme', id);
+    if (!user) return;
     try { await api('/api/users/me', { method: 'PATCH', body: JSON.stringify({ theme: id }) }); } catch { /* kept locally */ }
   };
   const toggleNotify = async () => {
@@ -289,7 +297,7 @@ function Shell() {
       if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
       const t = e.target;
       const typing = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t.isContentEditable;
-      if (typing) return;
+      if (typing || t.closest?.('dialog[open]')) return;
       const onControl = t instanceof HTMLButtonElement || t.getAttribute?.('role') === 'slider';
       const sc = sessionControls.current;
       switch (e.key) {
@@ -328,11 +336,11 @@ function Shell() {
   return (
     <div ref={appRef} className="r-app" style={cssVars} data-shore={modOpen || signalOpen || headsetOpen ? '' : undefined}>
       {/* The place itself: one landscape behind every screen, which the camera travels across. */}
-      <LivingScene theme={theme} variant="stage" playing={playing || sessionActive} avoidText={screen === 'app' && page === 'session'} camera={CAMERA[screen === 'app' ? page : 'entry'] || CAMERA.home}
-        growth={Math.min(1, (data.stats?.totalSeconds || 0) / (300 * 60))} />
+      {document.documentElement.dataset.edition ? <LivingScene theme={theme} variant="stage" playing={playing || sessionActive} avoidText={screen === 'app' && page === 'session'} camera={CAMERA[screen === 'app' ? page : 'entry'] || CAMERA.home}
+        growth={Math.min(1, (data.stats?.totalSeconds || 0) / (300 * 60))} /> : screen === 'app' && <ListeningPrint theme={theme} playing={playing || sessionActive} camera={CAMERA[page]} />}
       <div className={`r-veil r-veil-${screen !== 'app' ? 'entry' : page === 'session' ? (sessionActive ? 'session' : 'plan') : page}`} aria-hidden="true" />
       {screen === 'loading' && <p className="r-entry" style={{ color: theme.colors.textDim }}>Opening…</p>}
-      {screen === 'entry' && <Entry theme={theme} onEnter={onEnter} onUnlockAudio={() => { void engine.ensureAudio().catch(() => {}); }} />}
+      {screen === 'entry' && <Entry theme={theme} onEnter={onEnter} onThemeChange={changeTheme} onUnlockAudio={() => { void engine.ensureAudio().catch(() => {}); }} />}
 
       {screen === 'app' && user && (
         <>
@@ -354,7 +362,8 @@ function Shell() {
                     <Sparkles size={14} aria-hidden="true" /> {gen === 'generating' ? 'Making your piece' : 'Your piece is ready'}
                   </button>
                 )}
-                <a className="r-byline" href={document.documentElement.dataset.portfolio || "https://liqianyan.com"}>by Liqian (Eric) Yan · liqianyan.com</a>
+                <a className="r-byline" href={document.documentElement.dataset.portfolio || "https://liqianyan.com"} aria-label="Liqian Yan’s portfolio">{document.documentElement.dataset.edition ? 'by Liqian (Eric) Yan · liqianyan.com' : 'Liqian Yan ↗'}</a>
+                {!document.documentElement.dataset.edition && page === 'home' && <PrintRoom theme={theme} onSelect={changeTheme} />}
               </div>
             </header>
             {playError && (

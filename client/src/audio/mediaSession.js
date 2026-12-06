@@ -5,6 +5,7 @@
  */
 import { useEffect } from 'react';
 import { THEMES } from '../theme/themes';
+import { plateURL } from '../scene/prints';
 import { paintStill } from '../scene/LivingScene';
 import { MODE_HOUR, MODE_WORLD } from '../scene/stills';
 
@@ -13,6 +14,7 @@ const artCache = new Map();
 /** The place a mode lives in, painted square, as the artwork. */
 function artworkFor(mode) {
   const m = ['focus', 'relax', 'sleep'].includes(mode) ? mode : 'focus';
+  if (!document.documentElement.dataset.edition) return [{ src: plateURL(MODE_WORLD[m], true), sizes: '512x512', type: 'image/webp' }];
   if (!artCache.has(m)) {
     const url = paintStill(THEMES[MODE_WORLD[m]] || THEMES.forest, { mode: m, hour: MODE_HOUR[m], width: 512, height: 512 });
     const type = url ? url.slice(5, url.indexOf(';')) : '';
