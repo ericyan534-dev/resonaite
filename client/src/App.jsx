@@ -2,7 +2,7 @@
  * Resonaite: the app shell. Entry → (mood) → Home, Session, Create, Library,
  * Settings, with one player and one CIM engine shared by every screen.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { useMediaEvents } from './ui/hooks';
 import { useMediaSession } from './audio/mediaSession';
@@ -16,19 +16,22 @@ import { LivingScene } from './scene/LivingScene';
 import { Mark } from './components/Mark';
 import { Dock } from './components/Dock';
 import { PlayerBar } from './components/PlayerBar';
-import { ModulationPanel } from './components/ModulationPanel';
-import { SignalSheet } from './components/SignalSheet';
-import { HeadsetFlow } from './components/HeadsetFlow';
-import { paletteFor, setPalette } from './components/ModulationDisplay';
+import { paletteFor } from './display/palette';
+import { setPalette } from './display/scopes';
 import { Entry } from './screens/Entry';
 import { Home } from './screens/Home';
 import { hourPlaylist } from './data/hour';
 import { hourNow } from './scene/LivingScene';
-import { Session } from './screens/Session';
-import { Generate } from './screens/Generate';
-import { Library } from './screens/Library';
-import { AlbumPage, PlaylistPage } from './screens/Collections';
-import { Settings } from './screens/Settings';
+// Home and the place paint first; every other screen and sheet loads the first time it is opened.
+const Session = lazy(() => import('./screens/Session').then((m) => ({ default: m.Session })));
+const Generate = lazy(() => import('./screens/Generate').then((m) => ({ default: m.Generate })));
+const Library = lazy(() => import('./screens/Library').then((m) => ({ default: m.Library })));
+const AlbumPage = lazy(() => import('./screens/Collections').then((m) => ({ default: m.AlbumPage })));
+const PlaylistPage = lazy(() => import('./screens/Collections').then((m) => ({ default: m.PlaylistPage })));
+const Settings = lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings })));
+const ModulationPanel = lazy(() => import('./components/ModulationPanel').then((m) => ({ default: m.ModulationPanel })));
+const SignalSheet = lazy(() => import('./components/SignalSheet').then((m) => ({ default: m.SignalSheet })));
+const HeadsetFlow = lazy(() => import('./components/HeadsetFlow').then((m) => ({ default: m.HeadsetFlow })));
 
 const SPEEDS = [0.75, 1, 1.25, 1.5];
 
@@ -64,6 +67,8 @@ function Shell() {
   const [playlist, setPlaylist] = useState(null);
   const [sessionConfig, setSessionConfig] = useState(null);
   const [sessionActive, setSessionActive] = useState(false);
+  // The session screen loads the first time it is opened, then stays mounted so a running session survives leaving it.
+  const [sessionMounted, setSessionMounted] = useState(false);
   const sessionControls = useRef(null);
   const [gen, setGenState] = useState('idle');
   const pageRef = useRef('home');
@@ -248,6 +253,7 @@ function Shell() {
     setModOpen(false);
     setPage(p);
     pageRef.current = p;
+    if (p === 'session') setSessionMounted(true);
     if (p === 'generate') setGenState((g) => (g === 'done' ? 'idle' : g));
     document.querySelector('.r-scroll')?.scrollTo({ top: 0 });
   }, []);
@@ -379,13 +385,14 @@ function Shell() {
               </div>
             )}
             <main id="content" tabIndex={-1}>
+              <Suspense fallback={null}>
               {page === 'home' && <Home theme={theme} user={user} resume={resume} sessionActive={sessionActive} onOpenSession={() => go('session')} onResume={resumePlay} {...listProps} onAlbumOpen={openAlbum} onSessionStart={startSession}
                 onOpenSessions={() => go('session')} onOpenLibrary={() => go('library')} />}
-              <div hidden={page !== 'session'}>
+              {(sessionMounted || page === 'session') && <div hidden={page !== 'session'}>
                 <Session theme={theme} initialConfig={sessionConfig} notify={notify} onActiveChange={setSessionActive} onConnectHeadset={openHeadset}
                   onPausedMain={() => audioRef.current.pause()} registerSessionControls={(c) => { sessionControls.current = c; }}
                   onEnded={(t) => { if (t && (!current || current.id !== t.id)) { audioRef.current.src = t.streamUrl; setCurrent(t); } }} />
-              </div>
+              </div>}
               {(page === 'generate' || gen === 'generating') && (
                 <div hidden={page !== 'generate'}>
                   <Generate theme={theme} {...listProps} onGenStateChange={setGen} />
@@ -396,6 +403,7 @@ function Shell() {
               {page === 'playlist' && playlist && <PlaylistPage theme={theme} playlist={playlist} onBack={() => go('library')} {...listProps} />}
               {page === 'settings' && <Settings theme={theme} themeKey={themeKey} onThemeChange={changeTheme} user={user}
                 onUserUpdate={setUser} notify={notify} onNotify={toggleNotify} onConnectHeadset={openHeadset} onOpenSignal={() => setSignalOpen(true)} />}
+              </Suspense>
             </main>
           </div>
 
@@ -415,10 +423,12 @@ function Shell() {
             )}
           </div>
 
-          <ModulationPanel theme={theme} show={modOpen} onClose={() => setModOpen(false)} playing={playing}
-            onOpenSignal={() => { setModOpen(false); setSignalOpen(true); }} />
-          <SignalSheet theme={theme} show={signalOpen} onClose={() => setSignalOpen(false)} onConnectHeadset={openHeadset} />
-          <HeadsetFlow theme={theme} show={headsetOpen} onClose={() => setHeadsetOpen(false)} />
+          <Suspense fallback={null}>
+          {modOpen && <ModulationPanel theme={theme} show={modOpen} onClose={() => setModOpen(false)} playing={playing}
+            onOpenSignal={() => { setModOpen(false); setSignalOpen(true); }} />}
+          {signalOpen && <SignalSheet theme={theme} show={signalOpen} onClose={() => setSignalOpen(false)} onConnectHeadset={openHeadset} />}
+          {headsetOpen && <HeadsetFlow theme={theme} show={headsetOpen} onClose={() => setHeadsetOpen(false)} />}
+          </Suspense>
         </>
       )}
     </div>

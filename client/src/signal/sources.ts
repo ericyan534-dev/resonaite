@@ -1,7 +1,7 @@
 import { EegSimulator } from './simulator';
 import type { EegFrame } from './metrics';
 import { parseSession, rowToFrame, type SessionFile } from './session';
-import { HeadsetLink, SimulatedSerial, type HeadsetStatus, type SerialLike } from './headset';
+import type { HeadsetLink, HeadsetStatus, SerialLike, SimulatedSerial } from './headset';
 
 export type SourceId = 'recorded' | 'simulated' | 'manual' | 'headset' | 'headset-sim';
 
@@ -114,9 +114,11 @@ export class HeadsetSource implements SignalSource {
   }
 
   async start(emit: (e: SourceEvent) => void): Promise<void> {
-    this.sim = this.simulated ? new SimulatedSerial(1000) : null;
+    // The headset code loads when a headset is first chosen.
+    const { HeadsetLink: Link, SimulatedSerial: Sim } = await import('./headset');
+    this.sim = this.simulated ? new Sim(1000) : null;
     const serial: SerialLike = this.sim ?? (navigator as unknown as { serial: SerialLike }).serial;
-    this.link = new HeadsetLink(serial, (frame) => emit({ kind: 'frame', frame }), (status) => emit({ kind: 'headset', status }));
+    this.link = new Link(serial, (frame) => emit({ kind: 'frame', frame }), (status) => emit({ kind: 'headset', status }));
     await this.link.choose();
   }
 

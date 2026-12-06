@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { missingAsset, notFound, wantsPage } from './missing';
+import { missingAsset, notFound, pageHeaders, wantsPage } from './missing';
 
 const html = new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } });
 const css = new Response('body{}', { headers: { 'content-type': 'text/css' } });
@@ -21,5 +21,11 @@ describe('missing build files', () => {
     expect(wantsPage(nav, new URL(nav.url))).toBe(true);
     const file = new Request('https://x.test/assets/x.css', { headers: { accept: 'text/css' } });
     expect(wantsPage(file, new URL(file.url))).toBe(false);
+  });
+
+  it('sends the page with a charset and no-transform', () => {
+    const r = pageHeaders(new Response('<!doctype html>', { headers: { 'content-type': 'text/html', 'cache-control': 'public, max-age=0' } }));
+    expect(r.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(r.headers.get('cache-control')).toContain('no-transform');
   });
 });

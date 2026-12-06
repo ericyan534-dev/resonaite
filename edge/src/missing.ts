@@ -17,3 +17,11 @@ export function notFound(): Response {
 export function wantsPage(request: Request, url: URL): boolean {
   return request.method === 'GET' && !url.pathname.startsWith('/assets/') && (request.headers.get('accept') ?? '').includes('text/html');
 }
+
+/** The page: a charset on its type, and no-transform so the edge injects nothing the policy would block. */
+export function pageHeaders(res: Response): Response {
+  const out = new Response(res.body, res);
+  out.headers.set('content-type', 'text/html; charset=utf-8');
+  out.headers.set('cache-control', 'public, max-age=0, must-revalidate, no-transform');
+  return out;
+}

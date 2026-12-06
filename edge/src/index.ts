@@ -7,7 +7,7 @@
  */
 import guard, { Budget, type Env as GuardEnv } from './guard';
 import { serveAudio } from './audio';
-import { missingAsset, notFound, wantsPage } from './missing';
+import { missingAsset, notFound, pageHeaders, wantsPage } from './missing';
 
 export { Budget };
 
@@ -18,7 +18,7 @@ export default {
     const res = await guard.fetch(request, env);
     if (missingAsset(url, res)) return notFound();
     // The app has one page; any other address a person opens shows it.
-    if (res.status === 404 && wantsPage(request, url)) return env.ASSETS.fetch(new Request(new URL('/', url), request));
+    if (res.status === 404 && wantsPage(request, url)) return pageHeaders(await env.ASSETS.fetch(new Request(new URL('/', url), request)));
     return res;
   },
 } satisfies ExportedHandler<GuardEnv>;

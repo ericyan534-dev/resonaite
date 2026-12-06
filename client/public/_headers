@@ -16,3 +16,17 @@
 /audio/*
   ! Cache-Control
   Cache-Control: public, max-age=604800
+
+# The page itself: a charset on its type, and no-transform so the edge does
+# not inject scripts the policy would block (a console error on every load).
+/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+
+/index.html
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate, no-transform

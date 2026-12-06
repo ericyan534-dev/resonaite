@@ -15,24 +15,8 @@ import { useEngine, useControl } from '../audio/EngineContext';
 import { usePrefersReducedMotion } from '../ui/hooks';
 import { subscribe } from '../ui/frameBus';
 
-const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-
-/** Scope colours from the app theme. */
-export function paletteFor(theme) {
-  const [r, g, b] = hexToRgb(theme.colors.accent);
-  const [tr, tg, tb] = hexToRgb(theme.colors.text.startsWith('#') ? theme.colors.text : '#e8f5e9');
-  return {
-    bg: theme.colors.bg1,
-    grid: `rgba(${r},${g},${b},0.10)`,
-    axis: `rgba(${r},${g},${b},0.25)`,
-    label: `rgba(${tr},${tg},${tb},0.75)`,
-    trace: theme.colors.accent,
-    traceFill: `rgba(${r},${g},${b},0.16)`,
-    dim: `rgba(${tr},${tg},${tb},0.35)`,
-    marker: '#f0c674',
-    alert: '#ff8a70',
-  };
-}
+import { paletteFor } from '../display/palette';
+export { paletteFor };
 
 function useScope(draw, deps, intervalMs, idle = false) {
   const ref = useRef(null);

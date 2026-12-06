@@ -4,7 +4,6 @@
  * use, Bypass and ×4, and the continuous control law driven by the signal.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { LiveAudio } from './live';
 import { PRESETS } from '../engine/presets';
 import { appliedValues } from '../engine/cim';
 import { initialState, step, targetsFor, direction, easeToPreset, HOLD_SECONDS } from '../control/law';
@@ -107,7 +106,8 @@ export function EngineProvider({ children }) {
   const ensureAudio = useCallback(async () => {
     if (!liveRef.current) {
       if (!creating.current) {
-        creating.current = LiveAudio.create(engineState()).then((live) => {
+        // The audio graph (and its worklets) loads at the first press of Play, the gesture that may start sound anyway.
+        creating.current = import('./live').then(({ LiveAudio }) => LiveAudio.create(engineState())).then((live) => {
           liveRef.current = live;
           for (const el of elements.current) live.attach(el);
           live.playback.subscribe((on) => {
