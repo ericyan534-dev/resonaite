@@ -54,9 +54,9 @@ export function Library({ theme, currentId, playing, onPlay, onAlbumOpen, onPlay
       <header className="r-arrival r-arrival-sm">
         <h1 className="r-display" style={{ fontFamily: SERIF }}>Library</h1>
       </header>
-      <div className="r-chip-row" role="tablist" aria-label="Library sections">
+      <div className="r-chip-row r-library-tabs" role="group" aria-label="Library sections">
         {TABS.map((t) => (
-          <Chip key={t.id} theme={theme} on={tab === t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</Chip>
+          <Chip key={t.id} theme={theme} on={tab === t.id} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</Chip>
         ))}
       </div>
 
@@ -66,6 +66,7 @@ export function Library({ theme, currentId, playing, onPlay, onAlbumOpen, onPlay
             <Search size={16} aria-hidden="true" color={theme.colors.textDim} />
             <span className="r-sr">Search this list</span>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by title or artist" />
+            {q && <button className="r-linkbtn" type="button" onClick={() => setQ('')}>Clear</button>}
           </label>
           <Panel theme={theme} style={{ padding: '4px 12px' }}>
             <TrackList theme={theme} tracks={list} currentId={currentId} playing={playing} onPlay={onPlay} showMood={tab === "all"}

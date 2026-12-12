@@ -322,6 +322,7 @@ export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, n
 
       <div className="r-place-head"><SectionTitle theme={theme}>Place</SectionTitle>
         {!document.documentElement.dataset.edition && <PrintRoom theme={theme} onSelect={onThemeChange} />}</div>
+      {document.documentElement.dataset.edition && <>
       <p className="r-note r-section-note">Choose the landscape behind your music.</p>
       <div className="r-themes" role="radiogroup" aria-label="World">
         {Object.values(THEMES).map((t) => (
@@ -345,6 +346,7 @@ export function Settings({ theme, themeKey, onThemeChange, user, onUserUpdate, n
         ))}
       </div>
 
+      </>}
       <SectionTitle theme={theme}>Listening</SectionTitle>
       <div className="r-setlist">
         <div className="r-setrow">

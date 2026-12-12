@@ -75,10 +75,11 @@ export function Entry({ theme, onEnter, onUnlockAudio, onThemeChange }) {
 
   if (!edition) {
     const print = PRINTS[theme.id];
+    const contactSheet = document.documentElement.dataset.journey === 'explore';
     return <main className="r-gallery-entry" style={{ '--room-ground': print.ink }}>
       <header className="r-gallery-head">
         <div className="r-entry-brand"><Mark size={30} /><span style={{fontFamily: SERIF}}>resonaite</span></div>
-        <PrintRoom theme={theme} onSelect={onThemeChange} />
+        {contactSheet ? <span>Choose a landscape</span> : <PrintRoom theme={theme} onSelect={onThemeChange} />}
       </header>
       <div className="r-gallery-paper" data-print={theme.id} style={{
         backgroundImage: `url(/landscapes/${theme.id}-proof.webp)`,
@@ -88,11 +89,16 @@ export function Entry({ theme, onEnter, onUnlockAudio, onThemeChange }) {
       </div>
       {mode === 'choose' ? <footer className="r-gallery-caption">
         <div><p className="r-print-medium">{print.medium}</p><h1 style={{fontFamily: SERIF}}>{print.name}</h1></div>
-        <p className="r-listen-copy">Music for focus, rest and sleep.</p>
+        {contactSheet ? <div className="r-print-strip" role="group" aria-label="Landscapes">
+          {Object.entries(PRINTS).map(([id, item]) =>
+            <button key={id} type="button" aria-label={item.name} aria-pressed={theme.id===id} onClick={() => onThemeChange(id)}>
+              <img src={`/landscapes/${id}-proof.webp`} alt="" />
+            </button>)}
+        </div> : <p className="r-listen-copy">Music for focus, rest and sleep.</p>}
         <div className="r-listen-actions">
           <PrimaryButton theme={theme} onClick={start} disabled={busy} className="r-gallery-play"><Play size={17} /> {busy ? 'Starting…' : 'Start listening'}</PrimaryButton>
-          <small>30-day guest library</small>
-          <button type="button" className="r-gallery-account" onClick={() => {setMode('signin'); setError('');}}>Account options</button>
+          <small>Guest library lasts 30 days</small>
+          <button type="button" className="r-gallery-account" onClick={() => {setMode('signin'); setError('');}}>Sign in or join</button>
           {error && <p className="r-error" role="alert">{error}</p>}
         </div>
       </footer> : <section className="r-gallery-auth">{accountForm}</section>}
@@ -115,7 +121,7 @@ export function Entry({ theme, onEnter, onUnlockAudio, onThemeChange }) {
               </PrimaryButton>
               <p className="r-entry-note">Your guest library lasts 30 days. Add an email to keep it.</p>
               {error && <p className="r-error" role="alert">{error}</p>}
-              <details className="r-entry-account"><summary>Account options</summary><p className="r-entry-alt">
+              <details className="r-entry-account"><summary>Sign in or join</summary><p className="r-entry-alt">
                 <button type="button" className="r-linkbtn" onClick={() => setMode('signin')}>I have an account</button>
                 <span aria-hidden="true">·</span>
                 <button type="button" className="r-linkbtn" onClick={() => setMode('register')}>Create an account</button>

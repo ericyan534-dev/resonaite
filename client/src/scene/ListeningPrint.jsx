@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { useControl, useEngine } from '../audio/EngineContext';
@@ -21,7 +22,7 @@ function playPlate(video, id) {
 
 // One native decoder for the visible print. In particular, the mounted scene
 // behind the gallery stops decoding while a different print is on the wall.
-export function MovingPrint({ id, focal = PRINTS[id].focus, view = 'entry', playing = false }) {
+export function MovingPrint({ id, focal = PRINTS[id].focus, view = 'entry', playing = false, motionSlot }) {
   const print = PRINTS[id];
   const videoRef = useRef(null);
   const [still, toggleStill] = useStillScene();
@@ -113,6 +114,12 @@ export function MovingPrint({ id, focal = PRINTS[id].focus, view = 'entry', play
   };
   const start = still || blocked || failed;
   const label = failed ? 'Retry motion' : start ? 'Play motion' : 'Pause motion';
+  const controlButton = (
+      <button type="button" className="r-plate-motion" onClick={changeMotion}>
+        {start ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
+        {label}
+      </button>
+  );
   return <div className={`r-moving-print r-moving-${view}`} style={{ '--print-position': `${focal * 100}% 50%` }}>
     <img className="r-print-poster" width="1672" height="941" src={plateURL(id)}
       alt={view === 'stage' ? '' : print.alt} fetchPriority={view === 'entry' ? 'high' : 'auto'} />
@@ -120,19 +127,15 @@ export function MovingPrint({ id, focal = PRINTS[id].focus, view = 'entry', play
       muted loop playsInline preload="none" disablePictureInPicture aria-hidden="true"
       onPlaying={() => { setHasFrame(true); setBlocked(false); }}
       onError={() => { setFailed(true); setHasFrame(false); }} />
-    {view !== 'stage' && !reduced &&
-      <button type="button" className="r-plate-motion" onClick={changeMotion}>
-        {start ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
-        {label}
-      </button>}
+    {!reduced && (view === 'stage' ? motionSlot && createPortal(controlButton, motionSlot) : controlButton)}
   </div>;
 }
 
-export function ListeningPrint({ theme, playing, camera }) {
+export function ListeningPrint({ theme, playing, camera, motionSlot }) {
   const id = theme.id;
   const focal = Math.max(0, Math.min(1, PRINTS[id].focus + ((camera?.pan || 0) - 1) * .012));
   return <div className="r-listening-print" aria-hidden="true">
-    <MovingPrint key={id} id={id} focal={focal} view="stage" playing={playing} />
+    <MovingPrint key={id} id={id} focal={focal} view="stage" motionSlot={motionSlot} playing={playing} />
     <span className="r-print-light" />
   </div>;
 }

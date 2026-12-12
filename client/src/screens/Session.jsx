@@ -9,6 +9,7 @@ import { apiJson, apiKeepalive } from '../api';
 import { useData } from '../data/DataContext';
 import { useEngine, useControl } from '../audio/EngineContext';
 import { useSignal } from '../signal/SignalContext';
+import { SESSION_PRESETS } from '../data/sessionPresets';
 import { PRESETS } from '../engine/presets';
 import { MOODS } from '../theme/themes';
 import { MOOD_LABEL } from './Mood';
@@ -69,14 +70,25 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   const [left0, setLeft0] = useState(loadLeft);
   const dismissLeft = () => { setLeft0(null); try { localStorage.removeItem(LEFT_KEY); } catch { /* private browsing */ } };
   // The last plan is remembered; a suggestion from Home replaces it.
-  const savedPlan = useRef(loadPlan()).current;
-  const [sessionLen, setSessionLen] = useState(initialConfig?.sessionLen || savedPlan.sessionLen || 25);
-  const [breakLen, setBreakLen] = useState(initialConfig?.breakLen || savedPlan.breakLen || 5);
-  const [rounds, setRounds] = useState(initialConfig?.rounds || savedPlan.rounds || 4);
-  useEffect(() => {
-    try { localStorage.setItem(PLAN_KEY, JSON.stringify({ sessionLen, breakLen, rounds })); } catch { /* private browsing */ }
-  }, [sessionLen, breakLen, rounds]);
   const [mode, setModeState] = useState(initialConfig?.mode || engine.mode);
+  const [planAtEntry] = useState(() => {
+    const saved = loadPlan();
+    return initialConfig ?? (saved.mode && saved.mode !== mode ? SESSION_PRESETS[mode] : { ...SESSION_PRESETS[mode], ...saved });
+  });
+  const [sessionLen, setSessionLen] = useState(planAtEntry.sessionLen);
+  const [breakLen, setBreakLen] = useState(planAtEntry.breakLen);
+  const [rounds, setRounds] = useState(planAtEntry.rounds);
+  useEffect(() => {
+    try { localStorage.setItem(PLAN_KEY, JSON.stringify({ sessionLen, breakLen, rounds, mode })); } catch { /* private browsing */ }
+  }, [sessionLen, breakLen, rounds, mode]);
+  function chooseMode(next) {
+    if (next === mode) return;
+    setMode(next);
+    const preset = SESSION_PRESETS[next];
+    setSessionLen(preset.sessionLen);
+    setBreakLen(preset.breakLen);
+    setRounds(preset.rounds);
+  }
   // Choosing a mode here sets the engine's mode too, so the whole app agrees on it.
   const setMode = useCallback((m) => { setModeState(m); engine.setMode(m); }, [engine]);
   const [selected, setSelected] = useState([]);
@@ -456,15 +468,16 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   const canLearn = signal.sourceId !== 'manual' && engine.adaptive;
   const learnNow = learn === null ? !baseline : learn;
   const totalMin = rounds * sessionLen + (rounds - 1) * breakLen;
-  const plan = `${rounds > 1 ? `${rounds} rounds of ${sessionLen} minutes, ${breakLen}-minute breaks` : `One round of ${sessionLen} minutes`} · ${totalMin} minutes in all`;
+  const plan = rounds === 1 ? `One ${sessionLen}-minute round` :
+    `${rounds} rounds of ${sessionLen} minutes with ${breakLen} minutes between rounds`;
 
   if (phase === 'greeting' || phase === 'config') {
     const editing = phase === 'config';
     return (
       <div className="r-main r-page">
         <header className="r-arrival r-arrival-sm">
-          <h1 className="r-display" style={{ fontFamily: SERIF }}>Sessions</h1>
-          <p className="r-lede">Choose a mode and how long. Each minute you play grows a ring.</p>
+          <h1 className="r-display" style={{ fontFamily: SERIF }}>Plan a session</h1>
+
           {left0 && (
             <p className="r-note r-left-note" role="status">
               Your last session stopped after {spoken(left0.seconds)} when the page closed. It is saved in your rings.{' '}
@@ -474,12 +487,12 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
         </header>
 
         <section className="r-start" aria-label="Plan the session">
-          <ModePicker value={mode} onChange={setMode} />
-          <p className="r-start-plan">{plan} · {playlist.length} {playlist.length === 1 ? 'piece' : 'pieces'}</p>
+          <ModePicker value={mode} onChange={chooseMode} />
+          <p className="r-start-plan" aria-live="polite">{plan}</p>
 
           {error && <p className="r-error" role="alert">{error}</p>}
           <div className="r-start-actions">
-            <PrimaryButton theme={theme} onClick={start} disabled={!playlist.length}><Play size={18} aria-hidden="true" /> Start the session</PrimaryButton>
+            <PrimaryButton theme={theme} onClick={start} disabled={!playlist.length}><Play size={18} aria-hidden="true" /> Start · {totalMin} min</PrimaryButton>
             {!editing && <button type="button" className="r-linkbtn" onClick={() => setPhase('config')}>Change the plan</button>}
           </div>
           {editing && (
@@ -517,6 +530,8 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
             </div>
           )}
 
+          <details className="r-home-drawer">
+            <summary>{signal.sourceId.startsWith('headset') ? 'Headset settings' : signal.sourceId === 'recorded' ? 'Using a sample recording' : signal.label}</summary>
           <div className="r-start-signal">
             <SourceLine theme={theme} compact />
             <button type="button" className="r-linkbtn" onClick={onConnectHeadset}>{signal.sourceId.startsWith('headset') ? 'Headset connection' : 'Connect a headset'}</button>
@@ -537,13 +552,16 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
               </button>
             </div>
           )}
+          </details>
         </section>
 
+        {data.stats?.totalSessions > 0 && <>
         <SectionTitle theme={theme} note={data.stats?.totalSessions ? `${data.stats.totalSessions} finished · ${Math.round(data.stats.totalSeconds / 60)} min` : undefined}>Your rings</SectionTitle>
         <div className="r-rings-wide">
           <HistoryRings theme={theme} size={260} />
           <SessionRecord theme={theme} limit={8} size={88} empty="Finished sessions gather here, newest first, each as its own small cross-section." />
         </div>
+        </>}
       </div>
     );
   }
@@ -553,6 +571,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
     const count = rings.length + (currentRing ? 1 : 0);
     return (
       <div className="r-main r-page r-page-session">
+        <h1 className="r-sr">{PRESETS[mode].name} session</h1>
         <p className="r-session-line">
           <span>{PRESETS[mode].name} · {PRESETS[mode].rateHz} Hz</span>
           <span>Round {round} of {rounds}</span>
@@ -604,6 +623,7 @@ export function Session({ theme, initialConfig, notify, onActiveChange, onPaused
   if (phase === 'break') {
     return (
       <div className="r-main r-page r-page-session">
+        <h1 className="r-sr">{PRESETS[mode].name} session</h1>
         <p className="r-session-line"><span>Break</span><span>After round {round} of {rounds}</span></p>
         <div className="r-timer r-timer-break">
           <div className="r-timer-text" role="timer" aria-live="off">

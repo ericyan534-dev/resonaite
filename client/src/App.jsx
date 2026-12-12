@@ -55,6 +55,7 @@ const PLAY_MODES = ['sequential', 'loop', 'shuffle'];
 const atListEnd = (list, current) => Boolean(current) && list.length > 0 && list[list.length - 1].id === current.id;
 
 function Shell() {
+  const [motionSlot, setMotionSlot] = useState(null);
   const engine = useEngine();
   const data = useData();
   const signal = useSignal();
@@ -337,7 +338,7 @@ function Shell() {
     <div ref={appRef} className="r-app" style={cssVars} data-shore={modOpen || signalOpen || headsetOpen ? '' : undefined}>
       {/* The place itself: one landscape behind every screen, which the camera travels across. */}
       {document.documentElement.dataset.edition ? <LivingScene theme={theme} variant="stage" playing={playing || sessionActive} avoidText={screen === 'app' && page === 'session'} camera={CAMERA[screen === 'app' ? page : 'entry'] || CAMERA.home}
-        growth={Math.min(1, (data.stats?.totalSeconds || 0) / (300 * 60))} /> : screen === 'app' && <ListeningPrint theme={theme} playing={playing || sessionActive} camera={CAMERA[page]} />}
+        growth={Math.min(1, (data.stats?.totalSeconds || 0) / (300 * 60))} /> : screen === 'app' && <ListeningPrint motionSlot={motionSlot} theme={theme} playing={playing || sessionActive} camera={CAMERA[page]} />}
       <div className={`r-veil r-veil-${screen !== 'app' ? 'entry' : page === 'session' ? (sessionActive ? 'session' : 'plan') : page}`} aria-hidden="true" />
       {screen === 'loading' && <p className="r-entry" style={{ color: theme.colors.textDim }}>Opening…</p>}
       {screen === 'entry' && <Entry theme={theme} onEnter={onEnter} onThemeChange={changeTheme} onUnlockAudio={() => { void engine.ensureAudio().catch(() => {}); }} />}
@@ -363,6 +364,7 @@ function Shell() {
                   </button>
                 )}
                 <a className="r-byline" href={document.documentElement.dataset.portfolio || "https://liqianyan.com"} aria-label="Liqian Yan’s portfolio">{document.documentElement.dataset.edition ? 'by Liqian (Eric) Yan · liqianyan.com' : 'Liqian Yan ↗'}</a>
+                {!document.documentElement.dataset.edition && <span className="r-motion-slot" ref={setMotionSlot} />}
                 {!document.documentElement.dataset.edition && page === 'home' && <PrintRoom theme={theme} onSelect={changeTheme} />}
               </div>
             </header>
@@ -405,7 +407,7 @@ function Shell() {
               </div>}
               {(page === 'generate' || gen === 'generating') && (
                 <div hidden={page !== 'generate'}>
-                  <Generate theme={theme} {...listProps} onGenStateChange={setGen} />
+                  <Generate onOpenLibrary={() => go('library')} theme={theme} {...listProps} onGenStateChange={setGen} />
                 </div>
               )}
               {page === 'library' && <Library theme={theme} {...listProps} onAlbumOpen={openAlbum} onPlaylistOpen={openPlaylist} onCreate={() => go('generate')} />}

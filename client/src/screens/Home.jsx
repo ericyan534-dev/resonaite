@@ -11,14 +11,11 @@ import { PrimaryButton, SectionTitle, TrackList, fmtDuration } from '../ui/primi
 import { SERIF } from '../ui/type';
 import { hourNow } from '../scene/LivingScene';
 import { albumCover } from '../scene/stills';
-import { ModePicker } from '../components/ModePicker';
+
 import { HistoryRings } from '../components/HistoryRings';
 
-export const SESSION_PRESETS = {
-  focus: { sessionLen: 25, breakLen: 5, rounds: 4, mode: 'focus' },
-  relax: { sessionLen: 30, breakLen: 10, rounds: 2, mode: 'relax' },
-  sleep: { sessionLen: 45, breakLen: 15, rounds: 1, mode: 'sleep' },
-};
+import { PRINTS } from '../scene/prints';
+export { SESSION_PRESETS } from '../data/sessionPresets';
 
 /** The mode this hour suggests: Focus by day, Relax in the evening, Sleep at night. */
 import { suggestedMode } from '../data/hour';
@@ -26,7 +23,7 @@ export { suggestedMode };
 
 
 
-export function Home({ theme, currentTrack, onToggle, resume, sessionActive = false, onOpenSession, currentId, playing, onPlay, onResume, onAlbumOpen, onSessionStart, onOpenSessions, onOpenLibrary }) {
+export function Home({ theme, currentTrack, onToggle, resume, sessionActive = false, onOpenSession, currentId, playing, onPlay, onResume, onAlbumOpen, onOpenSessions, onOpenLibrary }) {
   const data = useData();
   const hour = Math.floor(hourNow());
   const pick = suggestedMode(hour);
@@ -42,6 +39,11 @@ export function Home({ theme, currentTrack, onToggle, resume, sessionActive = fa
 
   return (
     <div className="r-main r-page r-page-home">
+      {currentTrack && !sessionActive ?
+        <section className="r-arrival r-art-caption">
+          <h1 className="r-display" style={{ fontFamily: SERIF }}>{PRINTS[theme.id].name}</h1>
+          <p className="r-lede">{PRINTS[theme.id].medium}</p>
+        </section> :
       <section className="r-arrival" aria-labelledby="home-title">
         <p className="r-eyebrow">{sessionActive ? 'Session in progress' : playing ? 'Now playing' : resumeSaved ? 'Where you left off' : 'Listening room'}</p>
         <h1 id="home-title" className="r-display" style={{ fontFamily: SERIF }}>
@@ -54,31 +56,24 @@ export function Home({ theme, currentTrack, onToggle, resume, sessionActive = fa
             {sessionActive ? 'Return to session' : playing ? 'Pause music' : resumeSaved || currentTrack ? 'Resume music' : track ? 'Play music' : 'Open library'}
           </PrimaryButton>
         </div>
-      </section>
+      </section>}
       {document.documentElement.dataset.edition === 'studio' && trackAlbum && <section className="r-programme">
         <h2 className="r-h2">From {trackAlbum.title}</h2>
         <TrackList theme={theme} tracks={data.tracks.filter(t => t.albumId === trackAlbum.id).slice(0, 3)}
           currentId={currentId} playing={playing} onPlay={onPlay} />
       </section>}
       {document.documentElement.dataset.edition === 'atlas' && <p className="r-place">{theme.name} · {theme.description}</p>}
-      <details className="r-home-drawer"><summary>Plan a session</summary>
-        <ModePicker onOpen={(m) => onSessionStart(SESSION_PRESETS[m])} />
+      {sessions.length > 0 && <details className="r-home-drawer"><summary>Listening history</summary>
       <section className="r-rings-home" aria-labelledby="rings-title">
         <HistoryRings theme={theme} size={220} />
         <div>
           <h2 id="rings-title" className="r-h2" style={{ fontFamily: SERIF }}>Your rings</h2>
-          {sessions.length ? (
-            <>
               <p className="r-note">{data.stats.totalSessions} {data.stats.totalSessions === 1 ? 'session' : 'sessions'}, {Math.round(data.stats.totalSeconds / 60)} minutes.</p>
               <button type="button" className="r-linkbtn" onClick={onOpenSessions}>See them one by one <ArrowRight size={14} aria-hidden="true" /></button>
-            </>
-          ) : (
-            <p className="r-note">Finish a session and it becomes your first ring.</p>
-          )}
         </div>
       </section>
 
-      </details>
+      </details>}
       <details className="r-home-drawer"><summary>Browse albums</summary>
       <div className="r-covers">
         {data.albums.length === 0 && [0, 1, 2].map((i) => <div key={i} className="r-cover r-cover-ghost" aria-hidden="true" />)}

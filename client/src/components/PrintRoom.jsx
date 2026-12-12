@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Images, X } from 'lucide-react';
 import { MovingPrint, notifyLandscapeRoom } from '../scene/ListeningPrint';
-import { PRINTS, plateURL } from '../scene/prints';
+import { PRINTS } from '../scene/prints';
 
 // Native modal supplies focus containment, Escape and focus return. A listener can
 // audition several prints before choosing the place to use for their next session.
@@ -32,14 +32,14 @@ export function PrintRoom({ theme, onSelect }) {
         <header><div><h2>{print.name}</h2><p>{print.medium}</p></div>
           <button type="button" className="r-room-close" aria-label="Close landscapes" onClick={() => room.current.close()}><X size={21} /></button>
         </header>
-        <figure style={{ backgroundImage: `url(/landscapes/${id}-proof.webp)` }}>
+        <figure key={id} style={{ backgroundImage: `url(/landscapes/${id}-proof.webp)` }}>
           <MovingPrint key={id} id={id} view="gallery" />
         </figure>
         <footer>
           <div role="group" aria-label="Preview a landscape" className="r-room-choices">
             {Object.entries(PRINTS).map(([key, item]) =>
               <button key={key} type="button" aria-pressed={id === key} onClick={() => setId(key)}>
-                <img src={plateURL(key, true)} alt="" width="44" height="38" /><span>{item.name}</span>
+                <img src={`/landscapes/${key}-proof.webp`} alt="" width="44" height="38" /><span>{item.name}</span>
               </button>
             )}
           </div>

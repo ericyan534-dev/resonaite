@@ -17,14 +17,14 @@ const fmtClock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')
 
 function quotaLine(q) {
   if (!q) return 'Checking today’s allowance…';
-  if (!q.enabled) return 'Music generation is switched off on this server today.';
+  if (!q.enabled) return 'Music creation is unavailable here. You can still play existing pieces.';
   const resets = new Date(q.resetsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   if (q.remainingToday <= 0) return `Your generation for today is used up. It resets at ${resets} your time (00:00 UTC).`;
   if (q.globalRemaining <= 0) return `Today’s generation budget for everyone is used up. It resets at ${resets} your time.`;
   return `Each account can make ${q.perAccount === 1 ? 'one piece' : `${q.perAccount} pieces`} a day. You have ${q.remainingToday} left today; ${q.globalRemaining} remain for everyone.`;
 }
 
-export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }) {
+export function Generate({ onOpenLibrary, theme, currentId, playing, onPlay, onGenStateChange }) {
   const data = useData();
   const [prompt, setPrompt] = useState('');
   const [mode, setMode] = useState('simple');
@@ -108,12 +108,15 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
   return (
     <div className="r-main r-narrow">
       <header className="r-arrival r-arrival-sm">
-        <p className="r-eyebrow">Create</p>
-        <h1 className="r-display" style={{ fontFamily: SERIF }}>Make a piece from a few words</h1>
-        <p className="r-lede">An instrumental of two to four minutes, kept in your library and ready for sessions. {quota && quota.enabled && !blocked ? `${left} ${left === 1 ? 'piece' : 'pieces'} left today.` : ''}</p>
+
+        <h1 className="r-display" style={{ fontFamily: SERIF }}>Create music</h1>
+        {quota && blocked && !busy ? <div role="status">
+          <p className="r-lede">{quotaLine(quota)}</p>
+          <button type="button" className="r-linkbtn" onClick={onOpenLibrary}>Browse the library →</button>
+        </div> : <p className="r-lede">Describe a two to four minute instrumental for your library.</p>}
       </header>
 
-      <Panel theme={theme} as="form" onSubmit={go} className="r-create">
+      <Panel hidden={Boolean(quota && blocked && !busy && stage !== 2 && !error)} theme={theme} as="form" onSubmit={go} className="r-create">
         <label className="r-field r-field-big">Describe the music
           <textarea className="r-input" rows={2} maxLength={MAX} value={prompt} onChange={(e) => setPrompt(e.target.value)}
             placeholder="For example: warm piano and soft strings, for reading late" />
@@ -121,7 +124,7 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
         </label>
 
         <details className="r-disclose" open={mode === 'advanced'} onToggle={(e) => setMode(e.currentTarget.open ? 'advanced' : 'simple')}>
-          <summary>Tempo, key, things to avoid and more</summary>
+          <summary>Musical settings</summary>
           <div className="r-grid-2" style={{ marginTop: 12 }}>
             <label className="r-field">Tempo, {bpm} BPM
               <input type="range" min="40" max="180" value={bpm} onChange={(e) => setBpm(Number(e.target.value))} />
@@ -182,14 +185,13 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
         </div>
       )}
 
+      {mine.length > 0 && <>
       <SectionTitle theme={theme} note={mine.length ? `${mine.length}` : undefined}>Your pieces</SectionTitle>
-      {mine.length ? (
+
         <Panel theme={theme} style={{ padding: '4px 12px' }}>
           <TrackList theme={theme} tracks={mine} currentId={currentId} playing={playing} onPlay={onPlay} />
         </Panel>
-      ) : (
-        <p className="r-empty-note">Pieces you make appear here and in your library, where sessions can use them too.</p>
-      )}
+      </>}
 
       {history.some((h) => h.status === 'failed') && (
         <details className="r-disclose" style={{ marginTop: 18 }}>
@@ -204,8 +206,8 @@ export function Generate({ theme, currentId, playing, onPlay, onGenStateChange }
           </ul>
         </details>
       )}
-      <p className="r-note" style={{ marginTop: 28 }}>
-        Your words go to the outside services that make the piece; Resonaite keeps only the title and style tags they return.
+      <p hidden={Boolean(quota && !quota.enabled)} className="r-note" style={{ marginTop: 28 }}>
+        Music providers receive your description. Resonaite keeps only the title and style tags they return.
       </p>
     </div>
   );
