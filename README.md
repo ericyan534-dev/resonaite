@@ -30,7 +30,7 @@ I started Resonaite with my LinkScape team at HackMIT China 2026, as a weekend q
 
 ## What the engine does to a track
 
-The music plays unchanged. Beside it, two high-pass and two low-pass filters cut out the middle band (150 to 3,000 Hz in Focus, 200 to 2,500 Hz in Relax), and that band is added back quietly underneath, 14 dB down in Focus. A small AudioWorklet ([`modulator.ts`](client/src/engine/modulator.ts)) swings the copy's level at the preset rate, sample by sample, so the band as a whole rises and falls by about 0.9 dB in Focus: right at the edge of hearing, on purpose. Inside it a slow layer lets the rate drift by up to 6 %, the depth breathe by up to 30 % and the wave shape morph between a sine and a softened triangle, so it reads as movement and never as a tremolo. ×4 in the app makes it obvious.
+The music plays unchanged. Beside it, two high-pass and two low-pass filters cut out the middle band (150 to 3,000 Hz in Focus, 200 to 2,500 Hz in Relax), and that band is added back quietly underneath, 14 dB down in Focus. A small AudioWorklet ([`modulator.ts`](client/src/engine/modulator.ts)) swings the copy's level at the preset rate, sample by sample, so the band as a whole rises and falls by about 0.9 dB in Focus: right at the edge of hearing, on purpose. Inside it a slow layer lets the rate drift by up to 6 %, the depth breathe by up to 30 % and the wave shape morph between a sine and a softened triangle.
 
 When the music stops, so does all of it. Pause, the end of a session or the last piece of a list: the engine adds nothing, the audio graph is suspended a few seconds later, and the place on screen settles and holds still until something plays again. A break between rounds plays its piece without the pulse.
 
